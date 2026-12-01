@@ -281,40 +281,87 @@ def run_simulation(params: dict) -> dict:
     # 3) 세액공제율
     tax_credit_rate = 0.165 if salary_bracket == "5500_under" else 0.132
 
-    # 4) 시나리오 목록 구성 (단독, 10만, 30만, 50만 + 사용자 직접 입력이 있으면 추가)
-    add_amounts = [0, 100_000, 300_000, 500_000]
-    if params["custom_monthly_add"] > 0 and params["custom_monthly_add"] not in add_amounts:
-        add_amounts.append(params["custom_monthly_add"])
-        add_amounts.sort()
-
     r_m = annual_return / 12.0
     # 은퇴 후 인출기 보수적 운용이율 (연 2.5% 공시이율 기준)
-    payout_r_m = 0.025 / 12.0
+    payout_r_annual = 0.025
+    payout_r_m = payout_r_annual / 12.0
+    # 물가반영 실질 수익률 (피셔 방정식)
+    real_acc_annual = ((1.0 + annual_return) / (1.0 + inflation)) - 1.0
+    real_acc_m = real_acc_annual / 12.0
+    real_payout_annual = ((1.0 + payout_r_annual) / (1.0 + inflation)) - 1.0
+    real_payout_m = real_payout_annual / 12.0
+
+    # 목표 생활비(실질 구매력) 100% 달성을 위한 필요 월 납입액 역산 (세후 기준)
+    if monthly_shortfall <= 0:
+        required_monthly_for_100pct = 0
+    else:
+        # 세후 monthly_shortfall을 인출하기 위해 은퇴 시점에 필요한 실질 적립금
+        gross_needed_monthly = monthly_shortfall / (1.0 - PENSION_INCOME_TAX_RATE)
+        if abs(real_payout_m) > 1e-9:
+            pv_needed_real = gross_needed_monthly * ((1.0 - (1.0 + real_payout_m) ** (-retire_months)) / real_payout_m)
+        else:
+            pv_needed_real = gross_needed_monthly * retire_months
+
+        # 은퇴 시점 실질 적립금(오늘 가치)을 모으기 위한 월 납입액 (물가연동 납입이 아닌 정액 납입 기준 근사)
+        # 정액 월 P 납입 시 미래 명목 FV / inflation_factor = pv_needed_real
+        if r_m > 0:
+            fv_factor = ((1.0 + r_m) ** accum_months - 1.0) / r_m
+        else:
+            fv_factor = float(accum_months)
+        required_monthly_for_100pct = round((pv_needed_real * inflation_factor) / fv_factor / 10_000) * 10_000
+
+    # 4) 의미 있는 기준 시나리오 구성
+    scenario_specs = [
+        ("국민연금 단독", 0, "추가 납입 없음"),
+        ("가벼운 시작 (월 15만)", 150_000, "구독료·외식 절약 수준"),
+        ("세액공제 50% (월 37.5만)", 375_000, "연 450만 원 납입"),
+        ("세액공제 최대 (월 75만)", 750_000, "연 900만 원 한도 100%"),
+    ]
+    if required_monthly_for_100pct > 0:
+        scenario_specs.append((
+            f"목표 100% 달성 (월 {required_monthly_for_100pct // 10_000:,}만)",
+            required_monthly_for_100pct,
+            "실질 구매력 기준 부족분 0원",
+        ))
+    if params["custom_monthly_add"] > 0:
+        c_amt = params["custom_monthly_add"]
+        scenario_specs.append((f"직접 입력 (월 {c_amt // 10_000:,}만)", c_amt, "사용자 지정"))
 
     scenarios = []
-    for add_monthly in add_amounts:
+    for label, add_monthly, desc in scenario_specs:
         if add_monthly == 0:
-            label = "국민연금 단독"
             nest_egg = 0
+            real_nest_egg = 0
             private_fixed_after_tax = 0
+            real_private_monthly = 0
             private_life_after_tax = 0
+            real_private_life = 0
             annual_tax_refund = 0
         else:
-            label = f"월 {add_monthly // 10_000:,}만 원 추가"
             if r_m > 0:
                 nest_egg = round(add_monthly * (((1.0 + r_m) ** accum_months - 1.0) / r_m))
             else:
                 nest_egg = round(add_monthly * accum_months)
 
-            # 확정기간형 (기대여명 기간 인출, 연금소득세 5.5% 차감)
+            real_nest_egg = round(nest_egg / inflation_factor)
+
+            # 확정기간형 명목 월 수령액 (기대여명 기간 인출, 연금소득세 5.5% 차감)
             if payout_r_m > 0:
                 gross_fixed = nest_egg * (payout_r_m / (1.0 - (1.0 + payout_r_m) ** (-retire_months)))
             else:
                 gross_fixed = nest_egg / retire_months
             private_fixed_after_tax = round(gross_fixed * (1.0 - PENSION_INCOME_TAX_RATE))
 
+            # 확정기간형 실질 월 수령액 (물가반영 오늘의 구매력)
+            if abs(real_payout_m) > 1e-9:
+                gross_real_fixed = real_nest_egg * (real_payout_m / (1.0 - (1.0 + real_payout_m) ** (-retire_months)))
+            else:
+                gross_real_fixed = real_nest_egg / retire_months
+            real_private_monthly = round(gross_real_fixed * (1.0 - PENSION_INCOME_TAX_RATE))
+
             # 종신형 (생명표 생존확률 반영)
             private_life_after_tax = calc_life_annuity_monthly(nest_egg, retirement_age, gender)
+            real_private_life = round(private_life_after_tax / inflation_factor)
 
             # 연말정산 세액공제 환급액
             annual_contrib = add_monthly * 12
@@ -322,20 +369,22 @@ def run_simulation(params: dict) -> dict:
             annual_tax_refund = round(eligible_contrib * tax_credit_rate)
 
         total_monthly_cashflow = nps_monthly + private_fixed_after_tax
-        # 물가상승 반영 실질 구매력 비교용(현재가치 환산)
-        real_private_monthly = round(private_fixed_after_tax / inflation_factor)
         real_total_cashflow = nps_monthly + real_private_monthly
         coverage_pct = round((total_monthly_cashflow / target_living) * 100, 1)
         real_coverage_pct = round((real_total_cashflow / target_living) * 100, 1)
-        remaining_shortfall = max(0, target_living - total_monthly_cashflow)
+        remaining_shortfall = max(0, target_living - real_total_cashflow)
 
         scenarios.append({
             "label": label,
+            "description": desc,
             "monthly_add": add_monthly,
             "total_principal": add_monthly * accum_months,
             "estimated_nest_egg": nest_egg,
+            "real_nest_egg": real_nest_egg,
             "private_monthly_fixed": private_fixed_after_tax,
+            "real_private_monthly": real_private_monthly,
             "private_monthly_life": private_life_after_tax,
+            "real_private_life": real_private_life,
             "total_monthly_cashflow": total_monthly_cashflow,
             "real_total_cashflow": real_total_cashflow,
             "coverage_pct": coverage_pct,
@@ -357,6 +406,7 @@ def run_simulation(params: dict) -> dict:
             "retire_months": retire_months,
             "total_shortfall_today": total_shortfall_today,
             "tax_credit_rate_pct": round(tax_credit_rate * 100, 1),
+            "required_monthly_for_100pct": required_monthly_for_100pct,
         },
         "scenarios": scenarios,
         "verification": {
@@ -401,8 +451,9 @@ def build_fallback_report(sim_result: dict) -> str:
     scenarios = sim_result["scenarios"]
     level = p.get("explanation_level", "intermediate")
 
-    best_30 = next((s for s in scenarios if s["monthly_add"] == 300_000), scenarios[-1])
-    best_50 = next((s for s in scenarios if s["monthly_add"] == 500_000), scenarios[-1])
+    best_mid = next((s for s in scenarios if s["monthly_add"] == 375_000), scenarios[-1])
+    best_max = next((s for s in scenarios if s["monthly_add"] == 750_000), scenarios[-1])
+    req_100 = m.get("required_monthly_for_100pct", 0)
 
     if level == "beginner":
         return (
@@ -412,13 +463,10 @@ def build_fallback_report(sim_result: dict) -> str:
             f"- 하지만 내가 쓰고 싶은 한 달 생활비 **{p['target_monthly_living']:,}원**을 채우기엔 "
             f"**{m['nps_coverage_pct']}%**만 모여서, 매달 **{m['monthly_shortfall']:,}원**이 더 필요해요.\n\n"
             f"### 2. 개인 저금통(개인연금)을 하나 더 만들면 어떻게 될까?\n"
-            f"- 지금부터 **{m['years_to_retire']}년** 동안 매달 **30만 원**씩 따로 저금하면(연 {p['annual_return_rate']}% 이자), "
-            f"은퇴할 때 **{best_30['estimated_nest_egg']:,}원**이라는 큰 돈이 모여요!\n"
-            f"- 그러면 나라 연금과 합쳐서 매달 **{best_30['total_monthly_cashflow']:,}원**(목표의 {best_30['coverage_pct']}%)을 쓸 수 있어요. "
-            f"매달 **50만 원**을 모으면 **{best_50['total_monthly_cashflow']:,}원**까지 늘어나요.\n\n"
+            f"- 물가가 오르는 것까지 계산했을 때, 오늘 돈 가치로 목표 생활비 100%를 채우려면 매달 약 **{req_100:,}원**씩 모으면 돼요.\n"
+            f"- 예를 들어 매달 **37.5만 원**씩 모으면 오늘 가치로 매달 **{best_mid['real_total_cashflow']:,}원**(목표의 {best_mid['real_coverage_pct']}%)을 쓸 수 있어요.\n\n"
             f"### 3. 세금 보너스(연말정산 환급)까지 챙겨요!\n"
-            f"- 저축을 열심히 하면 나라에서 매년 세금을 돌려주는데, 월 30만 원씩 모으면 1년에 약 **{best_30['annual_tax_refund']:,}원**, "
-            f"월 50만 원씩 모으면 약 **{best_50['annual_tax_refund']:,}원**을 보너스처럼 돌려받을 수 있답니다!"
+            f"- 저축을 열심히 하면 나라에서 매년 세금을 돌려주는데, 세액공제 한도를 꽉 채워(월 75만 원) 모으면 1년에 약 **{best_max['annual_tax_refund']:,}원**을 보너스처럼 돌려받을 수 있답니다!"
         )
 
     if level == "advanced":
@@ -426,18 +474,13 @@ def build_fallback_report(sim_result: dict) -> str:
             f"### 1. 국민연금 단독 수령 기준 노후 현금흐름 갭(Gap) 분석\n"
             f"- {sim_result['verification']['nps_latest_period']} 원자료 기준 **{p['pension_type']}**의 1인당 월평균 급여는 "
             f"**{m['nps_monthly']:,}원**으로, 목표 월 생활비 **{p['target_monthly_living']:,}원** 대비 소득대체 충족률은 **{m['nps_coverage_pct']}%**입니다.\n"
-            f"- 현재가치 기준 월 부족분은 **{m['monthly_shortfall']:,}원**이나, 은퇴까지 **{m['years_to_retire']}년**간 연 {p['inflation_rate']}% 물가상승을 반영하면 "
-            f"은퇴 시점 명목 부족분은 월 **{m['future_monthly_shortfall']:,}원**으로 확대됩니다. "
-            f"통계청 생명표({p['retirement_age']}세 {p['gender']} 기대여명 **{m['life_expectancy_years']}년**, {m['retire_months']}개월) 기준 현재가치 총 부족 재원은 **{m['total_shortfall_today']:,}원**입니다.\n\n"
-            f"### 2. 세제적격 사적연금 적립 및 인출 방식별(확정형 vs 종신형) 비교\n"
-            f"- **월 30만 원 추가 납입** 시(적립기 연 {p['annual_return_rate']}% 복리): 은퇴 시점 적립금 **{best_30['estimated_nest_egg']:,}원**, "
-            f"세후 확정기간형(연 2.5% 운용·연금소득세 5.5% 차감) 월 **{best_30['private_monthly_fixed']:,}원** / 생명표 생존확률 가중 종신형 월 **{best_30['private_monthly_life']:,}원**으로 "
-            f"총 월 현금흐름 **{best_30['total_monthly_cashflow']:,}원**(명목 충족률 {best_30['coverage_pct']}%, 물가반영 실질 충족률 {best_30['real_coverage_pct']}%)을 달성합니다.\n"
-            f"- **월 50만 원 추가 납입** 시 총 적립금 **{best_50['estimated_nest_egg']:,}원**, 합산 월 현금흐름 **{best_50['total_monthly_cashflow']:,}원**({best_50['coverage_pct']}%)으로 목표 생활비를 초과 확보합니다.\n\n"
+            f"- 명목금액으로만 비교하면 미래 화폐가치가 과대평가되므로, 연 {p['inflation_rate']}% 물가상승을 할인한 **실질 구매력(현재가치)** 기준으로 평가해야 정확합니다.\n\n"
+            f"### 2. 의미 있는 기준 시나리오 비교 (실질가치 vs 명목가치)\n"
+            f"- **세액공제 50% (월 37.5만 원)** 적립 시: 명목 적립금 **{best_mid['estimated_nest_egg']:,}원**(실질 가치 **{best_mid['real_nest_egg']:,}원**), "
+            f"합산 월 현금흐름은 **실질 {best_mid['real_total_cashflow']:,}원({best_mid['real_coverage_pct']}%)** / 명목 {best_mid['total_monthly_cashflow']:,}원({best_mid['coverage_pct']}%)입니다.\n"
+            f"- **실질 구매력 100% 달성 필요 납입액**: 현재가치 기준 부족분({m['monthly_shortfall']:,}원)을 완전히 메우려면 월 약 **{req_100:,}원** 납입이 필요합니다.\n\n"
             f"### 3. 세제 최적화 및 포트폴리오 운용 제언\n"
-            f"- 적용 세액공제율 **{m['tax_credit_rate_pct']}%**(연금저축·IRP 합산 연 900만 원 한도) 기준, 월 30만 원 납입 시 연 **{best_30['annual_tax_refund']:,}원**(실질 월 부담 **{best_30['effective_monthly_cost']:,}원**), "
-            f"월 50만 원 납입 시 연 **{best_50['annual_tax_refund']:,}원**(실질 월 부담 **{best_50['effective_monthly_cost']:,}원**)의 절세 효과가 발생합니다.\n"
-            f"- 장기 적립기에는 TDF·글로벌 인덱스 ETF 중심의 위험자산 비중을 유지하고, 수령기에는 사적연금 분리과세 한도(연 1,500만 원) 이내로 인출 기간을 분산 설계하는 것이 유리합니다."
+            f"- 적용 세액공제율 **{m['tax_credit_rate_pct']}%**(연금저축·IRP 합산 연 900만 원 한도) 기준, 월 75만 원(한도 100%) 납입 시 연 **{best_max['annual_tax_refund']:,}원**(실질 월 부담 **{best_max['effective_monthly_cost']:,}원**)의 절세 효과가 발생합니다."
         )
 
     # default: intermediate (고등학생 수준)
@@ -446,18 +489,13 @@ def build_fallback_report(sim_result: dict) -> str:
         f"- 선택하신 **{p['pension_type']}**의 최신 원자료({sim_result['verification']['nps_latest_period']}) 기준 "
         f"1인당 월평균 수령액은 **{m['nps_monthly']:,}원**입니다.\n"
         f"- 희망 노후 월 생활비 **{p['target_monthly_living']:,}원** 대비 충족률은 **{m['nps_coverage_pct']}%**로, "
-        f"매월 **{m['monthly_shortfall']:,}원**의 부족분이 발생합니다.\n"
-        f"- 통계청 생명표 기준 {p['retirement_age']}세({p['gender']})의 기대여명 **{m['life_expectancy_years']}년** 동안 "
-        f"현재가치 기준 총 부족 자금은 약 **{m['total_shortfall_today']:,}원**입니다.\n\n"
-        f"### 2. 개인연금 추가 납입과 복리 효과 비교\n"
-        f"- 은퇴까지 **{m['years_to_retire']}년** 동안 연 {p['annual_return_rate']}%의 복리로 적립 시, "
-        f"**월 30만 원**을 추가 납입하면 은퇴 시점 예상 적립금 **{best_30['estimated_nest_egg']:,}원**을 모아 "
-        f"노후 월 현금흐름이 **{best_30['total_monthly_cashflow']:,}원**(충족률 {best_30['coverage_pct']}%)까지 올라갑니다.\n"
-        f"- **월 50만 원**을 추가 납입하면 총 월 현금흐름 **{best_50['total_monthly_cashflow']:,}원**(충족률 {best_50['coverage_pct']}%)을 기대할 수 있습니다.\n\n"
+        f"매월 **{m['monthly_shortfall']:,}원**이 부족합니다.\n\n"
+        f"### 2. 물가 반영(실질가치) 기준 개인연금 비교\n"
+        f"- 미래의 돈은 물가상승률(연 {p['inflation_rate']}%) 때문에 가치가 줄어들므로, 오늘의 구매력(실질가치)으로 비교하는 것이 중요합니다.\n"
+        f"- **세액공제 50% 구간(월 37.5만 원)**을 납입하면 명목상 총 **{best_mid['total_monthly_cashflow']:,}원**이지만, 물가를 반영한 **실질 구매력 기준으로는 월 {best_mid['real_total_cashflow']:,}원(충족률 {best_mid['real_coverage_pct']}%)** 수준입니다.\n"
+        f"- 실질 구매력 기준으로 목표 생활비 100%를 채우려면 매월 약 **{req_100:,}원**의 추가 납입이 필요합니다.\n\n"
         f"### 3. 연말정산 세액공제 활용 전략\n"
-        f"- 적용 세액공제율 **{m['tax_credit_rate_pct']}%** 기준으로, 월 30만 원 납입 시 매년 약 **{best_30['annual_tax_refund']:,}원**, "
-        f"월 50만 원 납입 시 매년 약 **{best_50['annual_tax_refund']:,}원**의 세금을 돌려받습니다.\n"
-        f"- 환급금을 연금계좌에 다시 넣으면 내 돈 부담은 줄이면서도 은퇴 자금을 더 빠르게 키울 수 있습니다."
+        f"- 세액공제 최대 한도(연 900만 원 = 월 75만 원)를 채우면 매년 약 **{best_max['annual_tax_refund']:,}원**의 세금을 돌려받아 실질 부담을 줄일 수 있습니다."
     )
 
 

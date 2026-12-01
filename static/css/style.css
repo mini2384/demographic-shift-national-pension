@@ -944,6 +944,116 @@ th {
   display: block;
 }
 
+/* 가치 기준 토글 및 1:1 비교 카드 */
+.value-mode-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+}
+
+.value-mode-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.value-mode-info small {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.value-mode-toggle {
+  display: inline-flex;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 3px;
+  gap: 4px;
+}
+
+.mode-btn {
+  padding: 7px 12px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.mode-btn.active {
+  background: var(--primary);
+  color: #ffffff;
+}
+
+.live-compare-box {
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px;
+  margin-bottom: 18px;
+}
+
+.compare-split-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+@media (max-width: 640px) {
+  .compare-split-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.split-item {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.split-item span {
+  font-size: 0.78rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.split-item strong {
+  font-size: 1.15rem;
+}
+
+.split-item small {
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.split-item.nps strong {
+  color: var(--primary);
+}
+
+.split-item.private strong {
+  color: var(--accent);
+}
+
+.split-item.total {
+  border-color: var(--primary);
+}
+
+.chart-row.is-custom {
+  background: var(--surface-alt);
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px dashed var(--primary);
+}
+
 .footer {
   text-align: center;
   padding: 24px 0 36px;

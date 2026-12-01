@@ -212,16 +212,55 @@
           </article>
         </div>
 
-        <!-- 시나리오 비교 차트 -->
+        <!-- 가치 기준 전환 바 (실질 vs 명목) -->
+        <div class="value-mode-bar card">
+          <div class="value-mode-info">
+            <strong>표시 가치 기준</strong>
+            <small id="value-mode-desc">물가상승률을 할인한 <strong>오늘의 구매력(실질가치)</strong> 기준으로 과대 평가를 방지합니다.</small>
+          </div>
+          <div class="value-mode-toggle" role="group" aria-label="가치 기준 선택">
+            <button type="button" class="mode-btn active" data-mode="real">실질가치 (물가반영)</button>
+            <button type="button" class="mode-btn" data-mode="nominal">명목가치 (미래화폐)</button>
+          </div>
+        </div>
+
+        <!-- 국민연금 vs 개인연금 한눈에 비교 + 실시간 슬라이더 -->
         <section class="card">
           <div class="section-header">
-            <h2>2. 시나리오별 노후 월 현금흐름 비교</h2>
+            <h2>2. 국민연금 vs 개인연금 월 현금흐름 비교</h2>
             <span class="legend">
               <i class="dot dot-nps"></i> 국민연금
               <i class="dot dot-private"></i> 개인연금(세후 확정형)
               <i class="dot dot-target"></i> 희망 생활비 기준선
             </span>
           </div>
+
+          <!-- 실시간 개인연금 납입액 슬라이더 & 1:1 비교 요약 -->
+          <div class="live-compare-box">
+            <div class="chart-dial-bar">
+              <label for="monthly_add_slider">내 개인연금 월 납입액:</label>
+              <input type="range" id="monthly_add_slider" class="living-dial" min="0" max="1500000" step="50000" value="300000" />
+              <span id="monthly-add-badge" class="dial-badge">월 30만 원</span>
+            </div>
+            <div class="compare-split-grid">
+              <div class="split-item nps">
+                <span>국민연금 (물가연동)</span>
+                <strong id="split-nps-val">-</strong>
+                <small id="split-nps-pct">-</small>
+              </div>
+              <div class="split-item private">
+                <span>개인연금 (세후)</span>
+                <strong id="split-priv-val">-</strong>
+                <small id="split-priv-pct">-</small>
+              </div>
+              <div class="split-item total">
+                <span>합산 노후 월 현금흐름</span>
+                <strong id="split-total-val">-</strong>
+                <small id="split-total-cov">-</small>
+              </div>
+            </div>
+          </div>
+
           <div id="chart-container" class="chart-container"></div>
         </section>
 
@@ -246,15 +285,15 @@
 
         <!-- 시나리오 상세 표 -->
         <section class="card">
-          <h2>4. 개인연금 추가 납입 &amp; 연말정산 세액공제 비교표</h2>
+          <h2>4. 기준 시나리오별 실질·명목 비교 및 세액공제 표</h2>
           <div class="table-wrap">
             <table id="scenario-table">
               <thead>
                 <tr>
-                  <th>시나리오</th>
-                  <th>은퇴 시점 예상 적립금</th>
-                  <th>개인연금 월 수령액<br /><small>(확정형 / 종신형)</small></th>
-                  <th>총 월 현금흐름<br /><small>(충족률)</small></th>
+                  <th>기준 시나리오</th>
+                  <th>예상 적립금<br /><small>(실질 / 명목)</small></th>
+                  <th>개인연금 월 수령액<br /><small>(실질 / 명목)</small></th>
+                  <th>총 월 현금흐름<br /><small>(실질 충족률 / 명목)</small></th>
                   <th>연 세액공제 환급액</th>
                   <th>세액공제 반영<br />실질 월 부담</th>
                 </tr>
@@ -263,7 +302,7 @@
             </table>
           </div>
           <p class="table-note">
-            * 개인연금 월 수령액은 은퇴 후 연 2.5% 안정 운용 및 연금소득세 5.5%를 차감한 세후 기준입니다. 종신형은 통계청 2024 생명표 생존율을 반영한 참고치입니다.
+            * 실질가치는 입력하신 물가상승률을 반영해 오늘의 돈 가치로 환산한 값이며, 개인연금 수령액은 은퇴 후 연 2.5% 안정 운용 및 연금소득세 5.5% 차감 기준입니다.
           </p>
         </section>
 

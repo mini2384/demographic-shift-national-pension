@@ -14,13 +14,16 @@ const themeLabel = document.getElementById("theme-label");
 
 let latestResult = null;
 let isSubmitting = false;
-let selectedDepletionMonthlyAdd = 300000;
+let selectedDepletionMonthlyAdd = 375000;
+let valueMode = "real"; // "real" (물가반영 실질가치, 기본) | "nominal" (명목가치)
 
 const targetLivingInput = document.getElementById("target_monthly_living");
 const targetLivingDial = document.getElementById("target_living_dial");
 const chartLivingDial = document.getElementById("chart_living_dial");
 const dialValueDisplay = document.getElementById("dial-value-display");
 const chartDialValue = document.getElementById("chart-dial-value");
+const monthlyAddSlider = document.getElementById("monthly_add_slider");
+const monthlyAddBadge = document.getElementById("monthly-add-badge");
 
 function formatManWon(val) {
   const man = Math.round(val / 10000);
@@ -64,14 +67,37 @@ function syncLivingCostUI(rawVal, source) {
     document.getElementById("m-total-shortfall").textContent = formatWon(totalShortfall);
     document.getElementById("m-future-shortfall").textContent = `물가반영 은퇴시점 월 부족분 ${formatWon(futureShortfall)}`;
 
-    renderChart(latestResult.scenarios, nps, num);
-    renderDepletionChart();
+    updateLiveCompareAndCharts();
   }
 }
 
 targetLivingDial.addEventListener("input", (e) => syncLivingCostUI(e.target.value, "formDial"));
 chartLivingDial.addEventListener("input", (e) => syncLivingCostUI(e.target.value, "chartDial"));
 targetLivingInput.addEventListener("input", (e) => syncLivingCostUI(e.target.value, "input"));
+
+document.querySelectorAll(".mode-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    valueMode = btn.dataset.mode;
+    document.querySelectorAll(".mode-btn").forEach((b) => b.classList.toggle("active", b === btn));
+    const desc = document.getElementById("value-mode-desc");
+    if (valueMode === "real") {
+      desc.innerHTML = "물가상승률을 할인한 <strong>오늘의 구매력(실질가치)</strong> 기준으로 과대 평가를 방지합니다.";
+    } else {
+      desc.innerHTML = "물가 할인 전 <strong>은퇴 시점 명목 화폐액</strong> 기준입니다. (실질 구매력은 더 낮을 수 있습니다)";
+    }
+    updateLiveCompareAndCharts();
+  });
+});
+
+monthlyAddSlider.addEventListener("input", (e) => {
+  const val = Number(e.target.value);
+  monthlyAddBadge.textContent = `월 ${(val / 10000).toLocaleString("ko-KR")}만 원`;
+  selectedDepletionMonthlyAdd = val;
+  if (latestResult) {
+    renderDepletionTabs();
+    updateLiveCompareAndCharts();
+  }
+});
 
 const LEVEL_NAMES = {
   beginner: "초급 (초등학생 눈높이)",
@@ -167,30 +193,107 @@ function validateFrontend(data) {
   return null;
 }
 
+function calcClientScenario(monthlyAdd) {
+  const p = latestResult.inputs;
+  const m = latestResult.core_metrics;
+  const npsMonthly = m.nps_monthly;
+  const accumMonths = m.years_to_retire * 12;
+  const retireMonths = m.retire_months;
+  const rAcc = (p.annual_return_rate / 100) / 12;
+  const inf = p.inflation_rate / 100;
+  const infFactor = Math.pow(1 + inf, m.years_to_retire);
+  const payoutNomM = 0.025 / 12;
+  const payoutRealM = (((1 + 0.025) / (1 + inf)) - 1) / 12;
+
+  let nestEgg = 0;
+  if (monthlyAdd > 0) {
+    nestEgg = rAcc > 0
+      ? Math.round(monthlyAdd * ((Math.pow(1 + rAcc, accumMonths) - 1) / rAcc))
+      : Math.round(monthlyAdd * accumMonths);
+  }
+  const realNestEgg = Math.round(nestEgg / infFactor);
+
+  const grossNom = payoutNomM > 0
+    ? nestEgg * (payoutNomM / (1 - Math.pow(1 + payoutNomM, -retireMonths)))
+    : nestEgg / retireMonths;
+  const privNom = Math.round(grossNom * 0.945);
+
+  const grossReal = Math.abs(payoutRealM) > 1e-9
+    ? realNestEgg * (payoutRealM / (1 - Math.pow(1 + payoutRealM, -retireMonths)))
+    : realNestEgg / retireMonths;
+  const privReal = Math.round(grossReal * 0.945);
+
+  const totalNom = npsMonthly + privNom;
+  const totalReal = npsMonthly + privReal;
+  return {
+    label: `내 슬라이더 (월 ${(monthlyAdd / 10000).toLocaleString("ko-KR")}만)`,
+    isCustom: true,
+    monthly_add: monthlyAdd,
+    private_monthly_fixed: privNom,
+    real_private_monthly: privReal,
+    total_monthly_cashflow: totalNom,
+    real_total_cashflow: totalReal,
+    coverage_pct: Number(((totalNom / p.target_monthly_living) * 100).toFixed(1)),
+    real_coverage_pct: Number(((totalReal / p.target_monthly_living) * 100).toFixed(1)),
+  };
+}
+
+function updateLiveCompareAndCharts() {
+  if (!latestResult) return;
+  const p = latestResult.inputs;
+  const npsMonthly = latestResult.core_metrics.nps_monthly;
+  const sliderVal = Number(monthlyAddSlider.value);
+  const customSc = calcClientScenario(sliderVal);
+
+  const privDisplay = valueMode === "real" ? customSc.real_private_monthly : customSc.private_monthly_fixed;
+  const totalDisplay = valueMode === "real" ? customSc.real_total_cashflow : customSc.total_monthly_cashflow;
+  const covDisplay = valueMode === "real" ? customSc.real_coverage_pct : customSc.coverage_pct;
+
+  const npsShare = totalDisplay > 0 ? ((npsMonthly / totalDisplay) * 100).toFixed(0) : 0;
+  const privShare = totalDisplay > 0 ? ((privDisplay / totalDisplay) * 100).toFixed(0) : 0;
+
+  document.getElementById("split-nps-val").textContent = formatWon(npsMonthly);
+  document.getElementById("split-nps-pct").textContent = `전체 현금흐름의 ${npsShare}%`;
+  document.getElementById("split-priv-val").textContent = formatWon(privDisplay);
+  document.getElementById("split-priv-pct").textContent = `전체 현금흐름의 ${privShare}%`;
+  document.getElementById("split-total-val").textContent = formatWon(totalDisplay);
+  document.getElementById("split-total-cov").textContent = `목표 생활비 충족률 ${covDisplay}%`;
+
+  renderChart([customSc, ...latestResult.scenarios], npsMonthly, p.target_monthly_living);
+  renderDepletionChart();
+}
+
 function renderChart(scenarios, npsMonthly, targetLiving) {
   const container = document.getElementById("chart-container");
   container.innerHTML = "";
 
+  const getPriv = (s) => (valueMode === "real" ? s.real_private_monthly : s.private_monthly_fixed);
+  const getTotal = (s) => (valueMode === "real" ? s.real_total_cashflow : s.total_monthly_cashflow);
+  const getCov = (s) => (valueMode === "real" ? s.real_coverage_pct : s.coverage_pct);
+
   const maxVal = Math.max(
     targetLiving * 1.1,
-    ...scenarios.map((s) => s.total_monthly_cashflow)
+    ...scenarios.map((s) => getTotal(s))
   );
   const targetPct = Math.min(100, (targetLiving / maxVal) * 100);
 
   scenarios.forEach((s) => {
+    const priv = getPriv(s);
+    const total = getTotal(s);
+    const cov = getCov(s);
     const npsPct = (npsMonthly / maxVal) * 100;
-    const privPct = (s.private_monthly_fixed / maxVal) * 100;
+    const privPct = (priv / maxVal) * 100;
 
     const row = document.createElement("div");
-    row.className = "chart-row";
+    row.className = `chart-row ${s.isCustom ? "is-custom" : ""}`;
     row.innerHTML = `
       <div class="chart-label">${s.label}</div>
-      <div class="bar-track" title="총 ${formatWon(s.total_monthly_cashflow)} (충족률 ${s.coverage_pct}%)">
-        <div class="bar-nps ${s.private_monthly_fixed === 0 ? "only" : ""}" style="width: ${npsPct.toFixed(2)}%"></div>
-        ${s.private_monthly_fixed > 0 ? `<div class="bar-private" style="width: ${privPct.toFixed(2)}%"></div>` : ""}
+      <div class="bar-track" title="총 ${formatWon(total)} (충족률 ${cov}%)">
+        <div class="bar-nps ${priv === 0 ? "only" : ""}" style="width: ${npsPct.toFixed(2)}%"></div>
+        ${priv > 0 ? `<div class="bar-private" style="width: ${privPct.toFixed(2)}%"></div>` : ""}
         <div class="target-line" style="left: ${targetPct.toFixed(2)}%" title="희망 생활비 ${formatWon(targetLiving)}"></div>
       </div>
-      <div class="chart-value">${formatWon(s.total_monthly_cashflow)} (${s.coverage_pct}%)</div>
+      <div class="chart-value">${formatWon(total)} (${cov}%)</div>
     `;
     container.appendChild(row);
   });
@@ -203,10 +306,10 @@ function renderTable(scenarios) {
   scenarios.forEach((s) => {
     const tr = document.createElement("tr");
     tr.innerHTML = `
-      <td>${s.label}</td>
-      <td>${formatWon(s.estimated_nest_egg)}</td>
-      <td>${formatWon(s.private_monthly_fixed)} / <small>${formatWon(s.private_monthly_life)}</small></td>
-      <td><strong>${formatWon(s.total_monthly_cashflow)}</strong> (${s.coverage_pct}%)</td>
+      <td>${s.label}<br /><small>${s.description || ""}</small></td>
+      <td><strong>${formatWon(s.real_nest_egg)}</strong><br /><small>${formatWon(s.estimated_nest_egg)}</small></td>
+      <td><strong>${formatWon(s.real_private_monthly)}</strong><br /><small>${formatWon(s.private_monthly_fixed)}</small></td>
+      <td><strong>${formatWon(s.real_total_cashflow)}</strong> (${s.real_coverage_pct}%)<br /><small>명목 ${formatWon(s.total_monthly_cashflow)} (${s.coverage_pct}%)</small></td>
       <td>${formatWon(s.annual_tax_refund)}</td>
       <td>${formatWon(s.effective_monthly_cost)}</td>
     `;
@@ -322,11 +425,12 @@ function renderMarkdown(md) {
   return html.join("\n");
 }
 
-function computeDepletionCurve(currentAge, retirementAge, annualReturnPct, monthlyAdd, npsMonthly, targetLiving) {
+function computeDepletionCurve(currentAge, retirementAge, annualReturnPct, inflationPct, monthlyAdd, npsMonthly, targetLiving) {
   const maxAge = 100;
-  const rAccM = (annualReturnPct / 100) / 12;
-  const rPayM = 0.025 / 12; // 은퇴 후 연 2.5% 안정 운용
-  const netWithdraw = Math.max(0, targetLiving - npsMonthly);
+  const inf = inflationPct / 100;
+  const rNomAccM = (annualReturnPct / 100) / 12;
+  const rNomPayM = 0.025 / 12;
+  const baseNetWithdraw = Math.max(0, targetLiving - npsMonthly);
 
   const points = [{ age: currentAge, balance: 0 }];
   let balance = 0;
@@ -334,17 +438,22 @@ function computeDepletionCurve(currentAge, retirementAge, annualReturnPct, month
 
   for (let age = currentAge; age < maxAge; age++) {
     for (let m = 0; m < 12; m++) {
+      const yearsPassed = (age - currentAge) + m / 12;
       if (age < retirementAge) {
-        balance = balance * (1 + rAccM) + monthlyAdd;
+        balance = balance * (1 + rNomAccM) + monthlyAdd;
       } else {
         const prevBalance = balance;
-        balance = balance * (1 + rPayM) - netWithdraw;
+        // 은퇴 후 인출액은 물가상승을 반영하여 명목 금액이 증가
+        const withdrawNom = baseNetWithdraw * Math.pow(1 + inf, yearsPassed);
+        balance = balance * (1 + rNomPayM) - withdrawNom;
         if (depletionExactAge === null && prevBalance > 0 && balance <= 0) {
           depletionExactAge = age + (m + 1) / 12;
         }
       }
     }
-    points.push({ age: age + 1, balance });
+    const yearsEnd = age + 1 - currentAge;
+    const displayBal = valueMode === "real" ? balance / Math.pow(1 + inf, yearsEnd) : balance;
+    points.push({ age: age + 1, balance: displayBal });
   }
 
   return { points, depletionExactAge };
@@ -354,10 +463,11 @@ function renderDepletionTabs() {
   if (!latestResult) return;
   const tabsWrap = document.getElementById("depletion-scenario-tabs");
   tabsWrap.innerHTML = "";
-  const candidates = latestResult.scenarios.filter((s) => s.monthly_add > 0);
-  if (!candidates.some((s) => s.monthly_add === selectedDepletionMonthlyAdd) && candidates.length > 0) {
-    selectedDepletionMonthlyAdd = candidates[Math.min(1, candidates.length - 1)].monthly_add;
-  }
+  const sliderVal = Number(monthlyAddSlider.value);
+  const candidates = [
+    { label: `내 슬라이더 (${(sliderVal / 10000).toLocaleString("ko-KR")}만)`, monthly_add: sliderVal },
+    ...latestResult.scenarios.filter((s) => s.monthly_add > 0 && s.monthly_add !== sliderVal),
+  ];
 
   candidates.forEach((s) => {
     const btn = document.createElement("button");
@@ -381,6 +491,7 @@ function renderDepletionChart() {
     p.current_age,
     p.retirement_age,
     p.annual_return_rate,
+    p.inflation_rate,
     selectedDepletionMonthlyAdd,
     npsMonthly,
     p.target_monthly_living
@@ -496,9 +607,9 @@ function renderResults(res) {
   document.getElementById("m-total-shortfall").textContent = formatWon(m.total_shortfall_today);
   document.getElementById("m-future-shortfall").textContent = `물가반영 은퇴시점 월 부족분 ${formatWon(m.future_monthly_shortfall)}`;
 
-  renderChart(res.scenarios, m.nps_monthly, p.target_monthly_living);
+  selectedDepletionMonthlyAdd = Number(monthlyAddSlider.value);
   renderDepletionTabs();
-  renderDepletionChart();
+  updateLiveCompareAndCharts();
   renderTable(res.scenarios);
   renderVerification(res.verification);
 
