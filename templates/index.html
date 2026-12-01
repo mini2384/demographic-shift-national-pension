@@ -31,12 +31,6 @@
         <a href="https://kosis.kr" target="_blank" rel="noopener noreferrer" class="shortcut-pill" data-shortcut="2" title="단축키 Alt+2">
           통계청 KOSIS 생명표 <kbd>Alt+2</kbd>
         </a>
-        <a href="https://100lifeplan.fss.or.kr" target="_blank" rel="noopener noreferrer" class="shortcut-pill" data-shortcut="3" title="단축키 Alt+3">
-          금감원 통합연금포털 <kbd>Alt+3</kbd>
-        </a>
-        <a href="https://www.data.go.kr" target="_blank" rel="noopener noreferrer" class="shortcut-pill" data-shortcut="4" title="단축키 Alt+4">
-          공공데이터포털 <kbd>Alt+4</kbd>
-        </a>
       </nav>
     </div>
   </header>
@@ -44,28 +38,17 @@
   <main class="container main-grid">
     <!-- 입력 폼 카드 -->
     <section class="card form-card" aria-labelledby="form-title">
-      <div class="form-header-row">
-        <h2 id="form-title">1. 나의 노후 조건 입력</h2>
-        <button type="button" id="reset-unpinned-btn" class="btn-text-small" title="고정(📌)하지 않은 항목만 기본값으로 되돌립니다">
-          고정 외 초기화
-        </button>
-      </div>
+      <h2 id="form-title">1. 나의 노후 조건 입력</h2>
 
       <form id="pension-form" novalidate>
         <div class="form-row">
           <div class="form-group">
-            <div class="label-row">
-              <label for="current_age">현재 나이 (만)</label>
-              <button type="button" class="pin-btn" data-pin="current_age" aria-pressed="false" title="이 항목 고정하기">📌</button>
-            </div>
+            <label for="current_age">현재 나이 (만)</label>
             <input type="number" id="current_age" name="current_age" min="18" max="75" value="28" required />
             <small>만 18세 ~ 75세</small>
           </div>
           <div class="form-group">
-            <div class="label-row">
-              <label for="retirement_age">은퇴 희망 나이 (만)</label>
-              <button type="button" class="pin-btn" data-pin="retirement_age" aria-pressed="false" title="이 항목 고정하기">📌</button>
-            </div>
+            <label for="retirement_age">은퇴 희망 나이 (만)</label>
             <input type="number" id="retirement_age" name="retirement_age" min="30" max="80" value="65" required />
             <small>현재 나이보다 크게 입력</small>
           </div>
@@ -73,10 +56,7 @@
 
         <div class="form-row">
           <div class="form-group">
-            <div class="label-row">
-              <label for="gender">기대여명 성별 기준</label>
-              <button type="button" class="pin-btn" data-pin="gender" aria-pressed="false" title="이 항목 고정하기">📌</button>
-            </div>
+            <label for="gender">기대여명 성별 기준</label>
             <select id="gender" name="gender">
               <option value="전체" selected>전체 평균</option>
               <option value="남자">남자</option>
@@ -85,10 +65,7 @@
             <small>통계청 생명표 인출 기간 산정용</small>
           </div>
           <div class="form-group">
-            <div class="label-row">
-              <label for="salary_bracket">총급여 구간 (세액공제율)</label>
-              <button type="button" class="pin-btn" data-pin="salary_bracket" aria-pressed="false" title="이 항목 고정하기">📌</button>
-            </div>
+            <label for="salary_bracket">총급여 구간 (세액공제율)</label>
             <select id="salary_bracket" name="salary_bracket">
               <option value="5500_under" selected>총급여 5,500만 원 이하 (16.5%)</option>
               <option value="5500_over">총급여 5,500만 원 초과 (13.2%)</option>
@@ -98,10 +75,7 @@
         </div>
 
         <div class="form-group">
-          <div class="label-row">
-            <label for="pension_type">예상 국민연금 수급 유형</label>
-            <button type="button" class="pin-btn" data-pin="pension_type" aria-pressed="false" title="이 항목 고정하기">📌</button>
-          </div>
+          <label for="pension_type">예상 국민연금 수급 유형</label>
           <select id="pension_type" name="pension_type">
             {% for pt in pension_types %}
               <option value="{{ pt.name }}" {% if pt.name == '완전노령연금' %}selected{% endif %}>
@@ -112,10 +86,7 @@
         </div>
 
         <div class="form-group">
-          <div class="label-row">
-            <label for="target_monthly_living">희망 노후 월 생활비 (원)</label>
-            <button type="button" class="pin-btn" data-pin="target_monthly_living" aria-pressed="false" title="이 항목 고정하기">📌</button>
-          </div>
+          <label for="target_monthly_living">희망 노후 월 생활비 (원)</label>
           <input type="number" id="target_monthly_living" name="target_monthly_living" min="500000" max="30000000" step="100000" value="2500000" required />
           <div class="preset-buttons" role="group" aria-label="생활비 빠른 선택">
             <button type="button" class="preset-btn" data-target="2000000">200만 원</button>
@@ -127,37 +98,25 @@
 
         <div class="form-row">
           <div class="form-group">
-            <div class="label-row">
-              <label for="annual_return_rate">개인연금 예상 연 수익률 (%)</label>
-              <button type="button" class="pin-btn" data-pin="annual_return_rate" aria-pressed="false" title="이 항목 고정하기">📌</button>
-            </div>
+            <label for="annual_return_rate">개인연금 예상 연 수익률 (%)</label>
             <input type="number" id="annual_return_rate" name="annual_return_rate" min="0" max="15" step="0.1" value="4.5" required />
             <small>안정형 2~3% / 중립형 4~5% / 공격형 6~8%</small>
           </div>
           <div class="form-group">
-            <div class="label-row">
-              <label for="inflation_rate">예상 연 물가상승률 (%)</label>
-              <button type="button" class="pin-btn" data-pin="inflation_rate" aria-pressed="false" title="이 항목 고정하기">📌</button>
-            </div>
+            <label for="inflation_rate">예상 연 물가상승률 (%)</label>
             <input type="number" id="inflation_rate" name="inflation_rate" min="0" max="10" step="0.1" value="2.0" required />
             <small>구매력 비교용 (기본 2.0%)</small>
           </div>
         </div>
 
         <div class="form-group">
-          <div class="label-row">
-            <label for="custom_monthly_add">추가 비교할 월 납입액 (선택, 원)</label>
-            <button type="button" class="pin-btn" data-pin="custom_monthly_add" aria-pressed="false" title="이 항목 고정하기">📌</button>
-          </div>
+          <label for="custom_monthly_add">추가 비교할 월 납입액 (선택, 원)</label>
           <input type="number" id="custom_monthly_add" name="custom_monthly_add" min="0" max="5000000" step="50000" value="0" placeholder="예: 200000 (미입력 시 0/10/30/50만 원 비교)" />
         </div>
 
         <!-- 설명 수준 선택 -->
         <div class="form-group">
-          <div class="label-row">
-            <label>리포트 설명 수준 선택</label>
-            <button type="button" class="pin-btn" data-pin="explanation_level" aria-pressed="false" title="이 항목 고정하기">📌</button>
-          </div>
+          <label>리포트 설명 수준 선택</label>
           <div class="level-selector" role="radiogroup" aria-label="설명 수준">
             <label class="level-option">
               <input type="radio" name="explanation_level" value="beginner" />
@@ -212,7 +171,6 @@
         <div class="app-guide-box left-align">
           <strong>주요 기능 안내</strong>
           <ul>
-            <li>📌 <strong>고정(Pin) 기능:</strong> 나이·성별·급여 등 바꾸지 않을 항목은 📌 버튼으로 고정해 두고 다른 조건만 빠르게 비교할 수 있습니다.</li>
             <li>🎓 <strong>눈높이 설명:</strong> 초급(초등학생) · 중급(고등학생) · 고급(성인 및 전문가) 중 원하는 설명 수준을 고를 수 있습니다.</li>
             <li>🌙 <strong>다크모드 &amp; 모바일 반응형:</strong> 우측 상단에서 다크모드를 켜고 끌 수 있으며 스마트폰에서도 깨짐 없이 이용할 수 있습니다.</li>
           </ul>

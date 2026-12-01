@@ -11,23 +11,9 @@ const downloadBtn = document.getElementById("download-btn");
 const themeToggleBtn = document.getElementById("theme-toggle");
 const themeIcon = document.getElementById("theme-icon");
 const themeLabel = document.getElementById("theme-label");
-const resetUnpinnedBtn = document.getElementById("reset-unpinned-btn");
 
 let latestResult = null;
 let isSubmitting = false;
-
-const DEFAULTS = {
-  current_age: "28",
-  retirement_age: "65",
-  gender: "전체",
-  salary_bracket: "5500_under",
-  pension_type: "완전노령연금",
-  target_monthly_living: "2500000",
-  annual_return_rate: "4.5",
-  inflation_rate: "2.0",
-  custom_monthly_add: "0",
-  explanation_level: "intermediate",
-};
 
 const LEVEL_NAMES = {
   beginner: "초급 (초등학생 눈높이)",
@@ -60,10 +46,10 @@ themeToggleBtn.addEventListener("click", () => {
 });
 
 // ---------------------------------------------------------------------------
-// 2. 원자료 바로가기 키보드 단축키 (Alt + 1 ~ 4)
+// 2. 원자료 바로가기 키보드 단축키 (Alt + 1 ~ 2)
 // ---------------------------------------------------------------------------
 document.addEventListener("keydown", (e) => {
-  if (e.altKey && ["1", "2", "3", "4"].includes(e.key)) {
+  if (e.altKey && ["1", "2"].includes(e.key)) {
     const link = document.querySelector(`.shortcut-pill[data-shortcut="${e.key}"]`);
     if (link) {
       e.preventDefault();
@@ -72,120 +58,12 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
-// ---------------------------------------------------------------------------
-// 3. 고정 항목 (Pin) 관리 (localStorage 저장)
-// ---------------------------------------------------------------------------
-function getPinnedMap() {
-  try {
-    return JSON.parse(localStorage.getItem("ypp_pinned") || "{}");
-  } catch {
-    return {};
-  }
-}
-
-function savePinnedMap(map) {
-  localStorage.setItem("ypp_pinned", JSON.stringify(map));
-}
-
-function getFieldValue(fieldId) {
-  if (fieldId === "explanation_level") {
-    const checked = document.querySelector('input[name="explanation_level"]:checked');
-    return checked ? checked.value : "intermediate";
-  }
-  const el = document.getElementById(fieldId);
-  return el ? el.value : "";
-}
-
-function setFieldValue(fieldId, value) {
-  if (fieldId === "explanation_level") {
-    const radio = document.querySelector(`input[name="explanation_level"][value="${value}"]`);
-    if (radio) radio.checked = true;
-    return;
-  }
-  const el = document.getElementById(fieldId);
-  if (el) el.value = value;
-}
-
-function syncPinUI() {
-  const pinned = getPinnedMap();
-  document.querySelectorAll(".pin-btn").forEach((btn) => {
-    const fieldId = btn.dataset.pin;
-    const isPinned = Object.prototype.hasOwnProperty.call(pinned, fieldId);
-    btn.classList.toggle("pinned", isPinned);
-    btn.setAttribute("aria-pressed", isPinned ? "true" : "false");
-    btn.title = isPinned ? "고정 해제하기" : "이 항목 고정하기";
-    const el = document.getElementById(fieldId);
-    if (el) el.classList.toggle("is-pinned", isPinned);
-  });
-}
-
-function restorePinnedValues() {
-  const pinned = getPinnedMap();
-  Object.entries(pinned).forEach(([fieldId, val]) => {
-    setFieldValue(fieldId, val);
-  });
-  syncPinUI();
-}
-
-document.querySelectorAll(".pin-btn").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    const fieldId = btn.dataset.pin;
-    const pinned = getPinnedMap();
-    if (Object.prototype.hasOwnProperty.call(pinned, fieldId)) {
-      delete pinned[fieldId];
-    } else {
-      pinned[fieldId] = getFieldValue(fieldId);
-    }
-    savePinnedMap(pinned);
-    syncPinUI();
-  });
-});
-
-// 고정된 항목 값이 변경되면 저장된 고정값도 최신화
-Object.keys(DEFAULTS).forEach((fieldId) => {
-  if (fieldId === "explanation_level") {
-    document.querySelectorAll('input[name="explanation_level"]').forEach((r) => {
-      r.addEventListener("change", () => {
-        const pinned = getPinnedMap();
-        if (Object.prototype.hasOwnProperty.call(pinned, fieldId)) {
-          pinned[fieldId] = r.value;
-          savePinnedMap(pinned);
-        }
-      });
-    });
-  } else {
-    const el = document.getElementById(fieldId);
-    if (el) {
-      el.addEventListener("change", () => {
-        const pinned = getPinnedMap();
-        if (Object.prototype.hasOwnProperty.call(pinned, fieldId)) {
-          pinned[fieldId] = el.value;
-          savePinnedMap(pinned);
-        }
-      });
-    }
-  }
-});
-
-resetUnpinnedBtn.addEventListener("click", () => {
-  const pinned = getPinnedMap();
-  Object.entries(DEFAULTS).forEach(([fieldId, defVal]) => {
-    if (!Object.prototype.hasOwnProperty.call(pinned, fieldId)) {
-      setFieldValue(fieldId, defVal);
-    }
-  });
-});
-
-restorePinnedValues();
-
 // 생활비 프리셋 버튼
 document.querySelectorAll(".preset-btn").forEach((btn) => {
   btn.addEventListener("click", () => {
     document.querySelectorAll(".preset-btn").forEach((b) => b.classList.remove("active"));
     btn.classList.add("active");
-    const targetInput = document.getElementById("target_monthly_living");
-    targetInput.value = btn.dataset.target;
-    targetInput.dispatchEvent(new Event("change"));
+    document.getElementById("target_monthly_living").value = btn.dataset.target;
   });
 });
 
