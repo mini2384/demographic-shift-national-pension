@@ -754,10 +754,36 @@ th {
   background: var(--surface-alt);
   border: 1px solid var(--border);
   border-radius: 10px;
-  padding: 16px 18px;
-  font-size: 0.93rem;
-  white-space: pre-wrap;
+  padding: 18px 20px;
+  font-size: 0.94rem;
   word-break: break-word;
+}
+
+.ai-report h3 {
+  margin: 16px 0 8px;
+  font-size: 1.02rem;
+  color: var(--primary-dark);
+}
+
+.ai-report h3:first-child {
+  margin-top: 0;
+}
+
+.ai-report p {
+  margin: 6px 0;
+}
+
+.ai-report ul {
+  margin: 6px 0 10px;
+  padding-left: 20px;
+}
+
+.ai-report li + li {
+  margin-top: 5px;
+}
+
+.ai-report strong {
+  color: var(--primary-dark);
 }
 
 .verification-card {

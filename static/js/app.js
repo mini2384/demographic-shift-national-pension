@@ -208,6 +208,64 @@ ${res.ai_report}
 `;
 }
 
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function formatInlineMarkdown(text) {
+  return text
+    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+    .replace(/`([^`]+)`/g, "<code>$1</code>");
+}
+
+function renderMarkdown(md) {
+  const lines = escapeHtml(md || "").split(/\r?\n/);
+  const html = [];
+  let inList = false;
+
+  const closeList = () => {
+    if (inList) {
+      html.push("</ul>");
+      inList = false;
+    }
+  };
+
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line) {
+      closeList();
+      continue;
+    }
+
+    if (line.startsWith("### ")) {
+      closeList();
+      html.push(`<h3>${formatInlineMarkdown(line.slice(4))}</h3>`);
+    } else if (line.startsWith("## ")) {
+      closeList();
+      html.push(`<h3>${formatInlineMarkdown(line.slice(3))}</h3>`);
+    } else if (line.startsWith("# ")) {
+      closeList();
+      html.push(`<h3>${formatInlineMarkdown(line.slice(2))}</h3>`);
+    } else if (/^[-*]\s+/.test(line)) {
+      if (!inList) {
+        html.push("<ul>");
+        inList = true;
+      }
+      html.push(`<li>${formatInlineMarkdown(line.replace(/^[-*]\s+/, ""))}</li>`);
+    } else {
+      closeList();
+      html.push(`<p>${formatInlineMarkdown(line)}</p>`);
+    }
+  }
+  closeList();
+  return html.join("\n");
+}
+
 function renderResults(res) {
   latestResult = res;
   const m = res.core_metrics;
@@ -232,7 +290,7 @@ function renderResults(res) {
   const badge = document.getElementById("ai-badge");
   const levelText = LEVEL_NAMES[p.explanation_level] || "중급";
   badge.textContent = `${levelText} · ${res.ai_status === "gemini" ? "Gemini AI" : "요약 리포트"}`;
-  document.getElementById("ai-report-body").textContent = res.ai_report;
+  document.getElementById("ai-report-body").innerHTML = renderMarkdown(res.ai_report);
 
   emptyState.classList.add("hidden");
   resultsArea.classList.remove("hidden");
