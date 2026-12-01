@@ -315,7 +315,8 @@ body {
   margin-top: 8px;
 }
 
-.preset-btn {
+.preset-btn,
+.rate-preset-btn {
   padding: 6px 10px;
   border: 1px solid var(--border);
   background: var(--surface-alt);
@@ -326,7 +327,9 @@ body {
 }
 
 .preset-btn.active,
-.preset-btn:hover {
+.preset-btn:hover,
+.rate-preset-btn.active,
+.rate-preset-btn:hover {
   background: var(--primary);
   border-color: var(--primary);
   color: #ffffff;

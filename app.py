@@ -205,8 +205,8 @@ def validate_inputs(payload: dict) -> tuple[dict | None, str | None]:
         return None, "총급여 구간 선택값이 올바르지 않습니다."
     if explanation_level not in ("beginner", "intermediate", "advanced"):
         return None, "설명 수준은 초급, 중급, 고급 중 하나를 선택해 주세요."
-    if not (0.0 <= annual_return_rate <= 15.0):
-        return None, "개인연금 예상 연 수익률은 0% 이상 15% 이하로 입력해 주세요."
+    if not (0.0 <= annual_return_rate <= 30.0):
+        return None, "개인연금 예상 연 수익률은 0% 이상 30% 이하로 입력해 주세요."
     if not (0.0 <= inflation_rate <= 10.0):
         return None, "예상 물가상승률은 0% 이상 10% 이하로 입력해 주세요."
     if custom_monthly_add < 0 or custom_monthly_add > 5_000_000:
@@ -276,6 +276,8 @@ def run_simulation(params: dict) -> dict:
 
     total_shortfall_today = round(monthly_shortfall * retire_months)
     inflation_factor = (1.0 + inflation) ** years_to_retire
+    future_nps_monthly = round(nps_monthly * inflation_factor)
+    future_target_living = round(target_living * inflation_factor)
     future_monthly_shortfall = round(monthly_shortfall * inflation_factor)
 
     # 3) 세액공제율
@@ -368,9 +370,9 @@ def run_simulation(params: dict) -> dict:
             eligible_contrib = min(annual_contrib, TAX_CREDIT_LIMIT_WON)
             annual_tax_refund = round(eligible_contrib * tax_credit_rate)
 
-        total_monthly_cashflow = nps_monthly + private_fixed_after_tax
+        total_monthly_cashflow = future_nps_monthly + private_fixed_after_tax
         real_total_cashflow = nps_monthly + real_private_monthly
-        coverage_pct = round((total_monthly_cashflow / target_living) * 100, 1)
+        coverage_pct = round((total_monthly_cashflow / future_target_living) * 100, 1) if future_target_living > 0 else 0.0
         real_coverage_pct = round((real_total_cashflow / target_living) * 100, 1)
         remaining_shortfall = max(0, target_living - real_total_cashflow)
 
@@ -398,6 +400,8 @@ def run_simulation(params: dict) -> dict:
         "inputs": params,
         "core_metrics": {
             "nps_monthly": nps_monthly,
+            "future_nps_monthly": future_nps_monthly,
+            "future_target_living": future_target_living,
             "nps_coverage_pct": nps_coverage_pct,
             "monthly_shortfall": monthly_shortfall,
             "future_monthly_shortfall": future_monthly_shortfall,

@@ -109,13 +109,20 @@
         <div class="form-row">
           <div class="form-group">
             <label for="annual_return_rate">개인연금 예상 연 수익률 (%)</label>
-            <input type="number" id="annual_return_rate" name="annual_return_rate" min="0" max="15" step="0.1" value="4.5" required />
-            <small>안정형 2~3% / 중립형 4~5% / 공격형 6~8%</small>
+            <input type="number" id="annual_return_rate" name="annual_return_rate" min="0" max="30" step="0.1" value="4.5" required />
+            <div class="preset-buttons" role="group" aria-label="수익률 빠른 선택">
+              <button type="button" class="rate-preset-btn" data-rate="2.5">2.5%</button>
+              <button type="button" class="rate-preset-btn active" data-rate="4.5">4.5%</button>
+              <button type="button" class="rate-preset-btn" data-rate="7.0">7%</button>
+              <button type="button" class="rate-preset-btn" data-rate="10.0">10%</button>
+              <button type="button" class="rate-preset-btn" data-rate="15.0">15%</button>
+            </div>
+            <small>0% ~ 30% 입력 가능 (안정 2~3% / 중립 4~5% / 공격 7%+)</small>
           </div>
           <div class="form-group">
             <label for="inflation_rate">예상 연 물가상승률 (%)</label>
             <input type="number" id="inflation_rate" name="inflation_rate" min="0" max="10" step="0.1" value="2.0" required />
-            <small>구매력 비교용 (기본 2.0%)</small>
+            <small>국민연금 물가연동 및 실질 구매력 반영 (기본 2.0%)</small>
           </div>
         </div>
 

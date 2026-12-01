@@ -142,6 +142,44 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
+// 수익률 프리셋 버튼
+const annualReturnInput = document.getElementById("annual_return_rate");
+const inflationInput = document.getElementById("inflation_rate");
+
+document.querySelectorAll(".rate-preset-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".rate-preset-btn").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    annualReturnInput.value = btn.dataset.rate;
+    annualReturnInput.dispatchEvent(new Event("input"));
+  });
+});
+
+annualReturnInput.addEventListener("input", () => {
+  const rate = Number(annualReturnInput.value);
+  document.querySelectorAll(".rate-preset-btn").forEach((b) => {
+    b.classList.toggle("active", Number(b.dataset.rate) === rate);
+  });
+  if (latestResult && !Number.isNaN(rate) && rate >= 0 && rate <= 30) {
+    latestResult.inputs.annual_return_rate = rate;
+    updateLiveCompareAndCharts();
+  }
+});
+
+inflationInput.addEventListener("input", () => {
+  const inf = Number(inflationInput.value);
+  if (latestResult && !Number.isNaN(inf) && inf >= 0 && inf <= 10) {
+    latestResult.inputs.inflation_rate = inf;
+    const m = latestResult.core_metrics;
+    const infFactor = Math.pow(1 + inf / 100, m.years_to_retire);
+    m.future_nps_monthly = Math.round(m.nps_monthly * infFactor);
+    m.future_target_living = Math.round(latestResult.inputs.target_monthly_living * infFactor);
+    m.future_monthly_shortfall = Math.round(m.monthly_shortfall * infFactor);
+    document.getElementById("m-future-shortfall").textContent = `물가반영 은퇴시점 월 부족분 ${formatWon(m.future_monthly_shortfall)}`;
+    updateLiveCompareAndCharts();
+  }
+});
+
 // 생활비 프리셋 버튼
 document.querySelectorAll(".preset-btn").forEach((btn) => {
   btn.addEventListener("click", () => {
@@ -184,8 +222,8 @@ function validateFrontend(data) {
   if (Number.isNaN(data.target_monthly_living) || data.target_monthly_living < 500000 || data.target_monthly_living > 30000000) {
     return "희망 노후 월 생활비는 50만 원 이상 3,000만 원 이하로 입력해 주세요.";
   }
-  if (Number.isNaN(data.annual_return_rate) || data.annual_return_rate < 0 || data.annual_return_rate > 15) {
-    return "개인연금 예상 연 수익률은 0% 이상 15% 이하로 입력해 주세요.";
+  if (Number.isNaN(data.annual_return_rate) || data.annual_return_rate < 0 || data.annual_return_rate > 30) {
+    return "개인연금 예상 연 수익률은 0% 이상 30% 이하로 입력해 주세요.";
   }
   if (Number.isNaN(data.inflation_rate) || data.inflation_rate < 0 || data.inflation_rate > 10) {
     return "예상 물가상승률은 0% 이상 10% 이하로 입력해 주세요.";
@@ -196,12 +234,15 @@ function validateFrontend(data) {
 function calcClientScenario(monthlyAdd) {
   const p = latestResult.inputs;
   const m = latestResult.core_metrics;
-  const npsMonthly = m.nps_monthly;
+  const npsReal = m.nps_monthly;
+  const inf = p.inflation_rate / 100;
+  const infFactor = Math.pow(1 + inf, m.years_to_retire);
+  const npsNom = Math.round(npsReal * infFactor);
+  const futureTarget = Math.round(p.target_monthly_living * infFactor);
+
   const accumMonths = m.years_to_retire * 12;
   const retireMonths = m.retire_months;
   const rAcc = (p.annual_return_rate / 100) / 12;
-  const inf = p.inflation_rate / 100;
-  const infFactor = Math.pow(1 + inf, m.years_to_retire);
   const payoutNomM = 0.025 / 12;
   const payoutRealM = (((1 + 0.025) / (1 + inf)) - 1) / 12;
 
@@ -223,8 +264,8 @@ function calcClientScenario(monthlyAdd) {
     : realNestEgg / retireMonths;
   const privReal = Math.round(grossReal * 0.945);
 
-  const totalNom = npsMonthly + privNom;
-  const totalReal = npsMonthly + privReal;
+  const totalNom = npsNom + privNom;
+  const totalReal = npsReal + privReal;
   return {
     label: `내 슬라이더 (월 ${(monthlyAdd / 10000).toLocaleString("ko-KR")}만)`,
     isCustom: true,
@@ -233,7 +274,7 @@ function calcClientScenario(monthlyAdd) {
     real_private_monthly: privReal,
     total_monthly_cashflow: totalNom,
     real_total_cashflow: totalReal,
-    coverage_pct: Number(((totalNom / p.target_monthly_living) * 100).toFixed(1)),
+    coverage_pct: futureTarget > 0 ? Number(((totalNom / futureTarget) * 100).toFixed(1)) : 0,
     real_coverage_pct: Number(((totalReal / p.target_monthly_living) * 100).toFixed(1)),
   };
 }
@@ -241,7 +282,19 @@ function calcClientScenario(monthlyAdd) {
 function updateLiveCompareAndCharts() {
   if (!latestResult) return;
   const p = latestResult.inputs;
-  const npsMonthly = latestResult.core_metrics.nps_monthly;
+  const m = latestResult.core_metrics;
+  const infFactor = Math.pow(1 + p.inflation_rate / 100, m.years_to_retire);
+  const npsReal = m.nps_monthly;
+  const npsNom = Math.round(npsReal * infFactor);
+  const npsDisplay = valueMode === "real" ? npsReal : npsNom;
+  const targetDisplay = valueMode === "real" ? p.target_monthly_living : Math.round(p.target_monthly_living * infFactor);
+
+  // 상단 국민연금 카드도 가치 기준에 맞춰 물가연동 표시
+  document.getElementById("m-nps-monthly").textContent = formatWon(npsDisplay);
+  document.getElementById("m-nps-type").textContent = valueMode === "real"
+    ? `${p.pension_type} (${latestResult.verification.nps_latest_period} 기준)`
+    : `${p.pension_type} (물가 연 ${p.inflation_rate}% 연동 은퇴시점 명목액)`;
+
   const sliderVal = Number(monthlyAddSlider.value);
   const customSc = calcClientScenario(sliderVal);
 
@@ -249,17 +302,31 @@ function updateLiveCompareAndCharts() {
   const totalDisplay = valueMode === "real" ? customSc.real_total_cashflow : customSc.total_monthly_cashflow;
   const covDisplay = valueMode === "real" ? customSc.real_coverage_pct : customSc.coverage_pct;
 
-  const npsShare = totalDisplay > 0 ? ((npsMonthly / totalDisplay) * 100).toFixed(0) : 0;
+  const npsShare = totalDisplay > 0 ? ((npsDisplay / totalDisplay) * 100).toFixed(0) : 0;
   const privShare = totalDisplay > 0 ? ((privDisplay / totalDisplay) * 100).toFixed(0) : 0;
 
-  document.getElementById("split-nps-val").textContent = formatWon(npsMonthly);
+  document.getElementById("split-nps-val").textContent = formatWon(npsDisplay);
   document.getElementById("split-nps-pct").textContent = `전체 현금흐름의 ${npsShare}%`;
   document.getElementById("split-priv-val").textContent = formatWon(privDisplay);
   document.getElementById("split-priv-pct").textContent = `전체 현금흐름의 ${privShare}%`;
   document.getElementById("split-total-val").textContent = formatWon(totalDisplay);
   document.getElementById("split-total-cov").textContent = `목표 생활비 충족률 ${covDisplay}%`;
 
-  renderChart([customSc, ...latestResult.scenarios], npsMonthly, p.target_monthly_living);
+  // 기준 시나리오들도 현재 슬라이더 수익률·물가 반영
+  const liveBenchmarks = latestResult.scenarios.map((s) => {
+    const recalculated = calcClientScenario(s.monthly_add);
+    return {
+      ...s,
+      private_monthly_fixed: recalculated.private_monthly_fixed,
+      real_private_monthly: recalculated.real_private_monthly,
+      total_monthly_cashflow: recalculated.total_monthly_cashflow,
+      real_total_cashflow: recalculated.real_total_cashflow,
+      coverage_pct: recalculated.coverage_pct,
+      real_coverage_pct: recalculated.real_coverage_pct,
+    };
+  });
+
+  renderChart([customSc, ...liveBenchmarks], npsDisplay, targetDisplay);
   renderDepletionChart();
 }
 
