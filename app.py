@@ -614,4 +614,4 @@ if __name__ == "__main__":
     port = int(os.getenv("PORT", "5000"))
     debug = os.getenv("FLASK_DEBUG", "true").lower() == "true"
     logger.info("청년 연금 비교 시뮬레이터 서버 시작 (http://127.0.0.1:%d)", port)
-    app.run(host="127.0.0.1", port=port, debug=debug)
+    app.run(host="127.0.0.1", port=port, debug=debug, use_reloader=False)
