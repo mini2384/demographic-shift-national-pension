@@ -142,12 +142,80 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
+// ---------------------------------------------------------------------------
+// 3. 고정항목 (Pin) 저장 및 잠금 기능
+// ---------------------------------------------------------------------------
+function loadPinnedFields() {
+  try {
+    return JSON.parse(localStorage.getItem("ypp_pins") || "{}");
+  } catch {
+    return {};
+  }
+}
+
+function savePinnedFields(pins) {
+  localStorage.setItem("ypp_pins", JSON.stringify(pins));
+}
+
+function applyPinState(fieldId, isPinned) {
+  const el = document.getElementById(fieldId);
+  const btn = document.querySelector(`.pin-btn[data-pin="${fieldId}"]`);
+  if (!el || !btn) return;
+
+  btn.classList.toggle("pinned", isPinned);
+  btn.textContent = isPinned ? "📌 고정됨" : "📌 고정";
+  el.classList.toggle("is-pinned", isPinned);
+
+  if (el.tagName === "SELECT") {
+    el.disabled = isPinned;
+  } else {
+    el.readOnly = isPinned;
+  }
+  if (fieldId === "target_monthly_living") {
+    targetLivingDial.disabled = isPinned;
+  }
+}
+
+function initPins() {
+  const pins = loadPinnedFields();
+  Object.entries(pins).forEach(([fieldId, savedVal]) => {
+    const el = document.getElementById(fieldId);
+    if (el) {
+      el.value = savedVal;
+      applyPinState(fieldId, true);
+      if (fieldId === "target_monthly_living") {
+        syncLivingCostUI(savedVal, "input");
+      }
+    }
+  });
+
+  document.querySelectorAll(".pin-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const fieldId = btn.dataset.pin;
+      const el = document.getElementById(fieldId);
+      if (!el) return;
+      const currentPins = loadPinnedFields();
+      const willPin = !btn.classList.contains("pinned");
+      if (willPin) {
+        currentPins[fieldId] = el.value;
+      } else {
+        delete currentPins[fieldId];
+      }
+      savePinnedFields(currentPins);
+      applyPinState(fieldId, willPin);
+    });
+  });
+}
+
+initPins();
+
 // 수익률 프리셋 버튼
 const annualReturnInput = document.getElementById("annual_return_rate");
 const inflationInput = document.getElementById("inflation_rate");
 
 document.querySelectorAll(".rate-preset-btn").forEach((btn) => {
   btn.addEventListener("click", () => {
+    if (annualReturnInput.readOnly) return;
     document.querySelectorAll(".rate-preset-btn").forEach((b) => b.classList.remove("active"));
     btn.classList.add("active");
     annualReturnInput.value = btn.dataset.rate;
@@ -183,6 +251,7 @@ inflationInput.addEventListener("input", () => {
 // 생활비 프리셋 버튼
 document.querySelectorAll(".preset-btn").forEach((btn) => {
   btn.addEventListener("click", () => {
+    if (targetLivingInput.readOnly) return;
     syncLivingCostUI(btn.dataset.target, "preset");
   });
 });

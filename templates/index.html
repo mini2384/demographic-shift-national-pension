@@ -43,12 +43,18 @@
       <form id="pension-form" novalidate>
         <div class="form-row">
           <div class="form-group">
-            <label for="current_age">현재 나이 (만)</label>
+            <div class="label-row">
+              <label for="current_age">현재 나이 (만)</label>
+              <button type="button" class="pin-btn" data-pin="current_age" title="이 항목 값 고정">📌 고정</button>
+            </div>
             <input type="number" id="current_age" name="current_age" min="18" max="75" value="28" required />
             <small>만 18세 ~ 75세</small>
           </div>
           <div class="form-group">
-            <label for="retirement_age">은퇴 희망 나이 (만)</label>
+            <div class="label-row">
+              <label for="retirement_age">은퇴 희망 나이 (만)</label>
+              <button type="button" class="pin-btn" data-pin="retirement_age" title="이 항목 값 고정">📌 고정</button>
+            </div>
             <input type="number" id="retirement_age" name="retirement_age" min="30" max="80" value="65" required />
             <small>현재 나이보다 크게 입력</small>
           </div>
@@ -56,7 +62,10 @@
 
         <div class="form-row">
           <div class="form-group">
-            <label for="gender">기대여명 성별 기준</label>
+            <div class="label-row">
+              <label for="gender">기대여명 성별 기준</label>
+              <button type="button" class="pin-btn" data-pin="gender" title="이 항목 값 고정">📌 고정</button>
+            </div>
             <select id="gender" name="gender">
               <option value="전체" selected>전체 평균</option>
               <option value="남자">남자</option>
@@ -65,7 +74,10 @@
             <small>통계청 생명표 인출 기간 산정용</small>
           </div>
           <div class="form-group">
-            <label for="salary_bracket">총급여 구간 (세액공제율)</label>
+            <div class="label-row">
+              <label for="salary_bracket">총급여 구간 (세액공제율)</label>
+              <button type="button" class="pin-btn" data-pin="salary_bracket" title="이 항목 값 고정">📌 고정</button>
+            </div>
             <select id="salary_bracket" name="salary_bracket">
               <option value="5500_under" selected>총급여 5,500만 원 이하 (16.5%)</option>
               <option value="5500_over">총급여 5,500만 원 초과 (13.2%)</option>
@@ -75,7 +87,10 @@
         </div>
 
         <div class="form-group">
-          <label for="pension_type">예상 국민연금 수급 유형</label>
+          <div class="label-row">
+            <label for="pension_type">예상 국민연금 수급 유형</label>
+            <button type="button" class="pin-btn" data-pin="pension_type" title="이 항목 값 고정">📌 고정</button>
+          </div>
           <select id="pension_type" name="pension_type">
             {% for pt in pension_types %}
               <option value="{{ pt.name }}" {% if pt.name == '완전노령연금' %}selected{% endif %}>
@@ -87,7 +102,10 @@
 
         <div class="form-group">
           <div class="dial-header">
-            <label for="target_monthly_living">희망 노후 월 생활비 (원)</label>
+            <div class="label-row" style="margin-bottom:0;">
+              <label for="target_monthly_living">희망 노후 월 생활비 (원)</label>
+              <button type="button" class="pin-btn" data-pin="target_monthly_living" title="이 항목 값 고정">📌 고정</button>
+            </div>
             <span id="dial-value-display" class="dial-badge">250만 원</span>
           </div>
           <input type="range" id="target_living_dial" class="living-dial" min="500000" max="10000000" step="100000" value="2500000" aria-label="희망 노후 월 생활비 다이얼" />
@@ -108,7 +126,10 @@
 
         <div class="form-row">
           <div class="form-group">
-            <label for="annual_return_rate">개인연금 예상 연 수익률 (%)</label>
+            <div class="label-row">
+              <label for="annual_return_rate">개인연금 예상 연 수익률 (%)</label>
+              <button type="button" class="pin-btn" data-pin="annual_return_rate" title="이 항목 값 고정">📌 고정</button>
+            </div>
             <input type="number" id="annual_return_rate" name="annual_return_rate" min="0" max="30" step="0.1" value="4.5" required />
             <div class="preset-buttons" role="group" aria-label="수익률 빠른 선택">
               <button type="button" class="rate-preset-btn" data-rate="2.5">2.5%</button>
@@ -120,7 +141,10 @@
             <small>0% ~ 30% 입력 가능 (안정 2~3% / 중립 4~5% / 공격 7%+)</small>
           </div>
           <div class="form-group">
-            <label for="inflation_rate">예상 연 물가상승률 (%)</label>
+            <div class="label-row">
+              <label for="inflation_rate">예상 연 물가상승률 (%)</label>
+              <button type="button" class="pin-btn" data-pin="inflation_rate" title="이 항목 값 고정">📌 고정</button>
+            </div>
             <input type="number" id="inflation_rate" name="inflation_rate" min="0" max="10" step="0.1" value="2.0" required />
             <small>국민연금 물가연동 및 실질 구매력 반영 (기본 2.0%)</small>
           </div>
