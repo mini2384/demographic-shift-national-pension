@@ -1,0 +1,513 @@
+import logging
+import math
+import os
+from pathlib import Path
+
+import pandas as pd
+from dotenv import load_dotenv
+from flask import Flask, jsonify, render_template, request
+from google import genai
+
+# ---------------------------------------------------------------------------
+# 1. 환경변수 및 로깅 설정
+# ---------------------------------------------------------------------------
+BASE_DIR = Path(__file__).resolve().parent
+load_dotenv(BASE_DIR / ".env")
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(name)s - %(message)s",
+)
+logger = logging.getLogger("youth-pension-planner")
+
+app = Flask(__name__)
+
+NPS_CSV_PATH = BASE_DIR / "data" / "노령종류별 지급현황(202507~202606).csv"
+LIFE_TABLE_CSV_PATH = BASE_DIR / "data" / "101_DT_1B42_Y_20261201144746.csv"
+
+PENSION_TYPE_DESCRIPTIONS = {
+    "완전노령연금": "가입기간 20년 이상 (청년층이 꾸준히 납입 시 목표)",
+    "감액노령연금": "가입기간 10년~19년 (경력 단절·가입 공백 포함)",
+    "조기노령연금": "수급 개시 연령보다 앞당겨 수령 (감액 적용)",
+    "특례노령연금": "제도 도입 초기 특례 적용 수급자",
+    "분할연금": "이혼 배우자 분할 수급",
+    "완전재직자노령연금": "20년 이상 가입 + 소득 활동 중 수령",
+    "감액재직자노령연금": "10~19년 가입 + 소득 활동 중 수령",
+    "조기재직자노령연금": "조기 수령 + 소득 활동 중",
+    "전체 평균": "전체 노령연금 수급자 가중평균",
+}
+
+TAX_CREDIT_LIMIT_WON = 9_000_000  # 연금저축(600만) + IRP 합산 세액공제 한도
+PENSION_INCOME_TAX_RATE = 0.055  # 연금소득세 5.5% (만 55~69세 기준)
+
+
+# ---------------------------------------------------------------------------
+# 2. 원자료 CSV 로드 및 전처리 (pandas)
+# ---------------------------------------------------------------------------
+def load_nps_summary() -> dict:
+    """국민연금공단 노령종류별 지급현황 CSV(cp949, 2줄 헤더)를 pandas로 계산."""
+    df = pd.read_csv(NPS_CSV_PATH, encoding="cp949", header=[0, 1])
+
+    # 병합된 월 헤더(Unnamed: ..._level_0)를 직전 월 이름으로 채움
+    cleaned_cols = []
+    last_month = ""
+    for i, (col_top, col_sub) in enumerate(df.columns):
+        if i == 0:
+            cleaned_cols.append(("구분", "통계급여세부종류"))
+            continue
+        top_str = str(col_top).strip()
+        if not top_str.startswith("Unnamed"):
+            last_month = top_str
+        cleaned_cols.append((last_month, str(col_sub).strip()))
+    df.columns = pd.MultiIndex.from_tuples(cleaned_cols)
+
+    # 기간 목록 추출 (예: '2025년 07월' ~ '2026년 06월')
+    periods = []
+    for top, _ in df.columns:
+        if top != "구분" and top not in periods:
+            periods.append(top)
+
+    latest_period = periods[-1]
+    earliest_period = periods[0]
+
+    latest_cnt_series = pd.to_numeric(df[(latest_period, "수급자수")], errors="coerce").fillna(0)
+    latest_amt_series = pd.to_numeric(df[(latest_period, "금액")], errors="coerce").fillna(0)
+    names = df[("구분", "통계급여세부종류")].astype(str).str.strip()
+
+    records = {}
+    total_cnt = 0
+    total_amt = 0.0
+
+    for idx, name in enumerate(names):
+        cnt = int(latest_cnt_series.iloc[idx])
+        amt = float(latest_amt_series.iloc[idx])
+        avg_monthly = round(amt / cnt) if cnt > 0 else 0
+        total_cnt += cnt
+        total_amt += amt
+
+        # 최근 12개월 추이 계산
+        trend = []
+        for p in periods:
+            p_cnt = float(pd.to_numeric(df[(p, "수급자수")].iloc[idx], errors="coerce") or 0)
+            p_amt = float(pd.to_numeric(df[(p, "금액")].iloc[idx], errors="coerce") or 0)
+            trend.append({
+                "period": p,
+                "recipients": int(p_cnt),
+                "total_amount": int(p_amt),
+                "avg_monthly": round(p_amt / p_cnt) if p_cnt > 0 else 0,
+            })
+
+        records[name] = {
+            "name": name,
+            "description": PENSION_TYPE_DESCRIPTIONS.get(name, ""),
+            "recipients": cnt,
+            "total_amount": int(amt),
+            "avg_monthly": avg_monthly,
+            "trend": trend,
+        }
+
+    records["전체 평균"] = {
+        "name": "전체 평균",
+        "description": PENSION_TYPE_DESCRIPTIONS["전체 평균"],
+        "recipients": total_cnt,
+        "total_amount": int(total_amt),
+        "avg_monthly": round(total_amt / total_cnt) if total_cnt > 0 else 0,
+        "trend": [],
+    }
+
+    return {
+        "source": "국민연금공단 노령종류별 지급현황",
+        "period_range": f"{earliest_period} ~ {latest_period}",
+        "latest_period": latest_period,
+        "total_recipients": total_cnt,
+        "total_amount": int(total_amt),
+        "overall_avg_monthly": records["전체 평균"]["avg_monthly"],
+        "records": records,
+    }
+
+
+def load_life_table_summary() -> dict:
+    """통계청 생명표 CSV(2024년 기준)에서 연령별 기대여명 및 생존자 수 로드."""
+    df = pd.read_csv(LIFE_TABLE_CSV_PATH, encoding="utf-8-sig")
+    df["연령별"] = df["연령별"].astype(str).str.strip()
+    df["항목"] = df["항목"].astype(str).str.strip()
+    df["val_2024"] = pd.to_numeric(df["2024 년"], errors="coerce")
+
+    def parse_age(age_label: str) -> int:
+        if "100세" in age_label:
+            return 100
+        return int(age_label.replace("세", "").strip())
+
+    df["age_num"] = df["연령별"].apply(parse_age)
+
+    life_expectancy = {}
+    survivors = {}
+
+    for gender in ("전체", "남자", "여자"):
+        le_rows = df[df["항목"] == f"기대여명({gender})[년]"]
+        life_expectancy[gender] = {
+            int(row["age_num"]): float(row["val_2024"])
+            for _, row in le_rows.iterrows()
+            if pd.notna(row["val_2024"])
+        }
+        sv_rows = df[df["항목"] == f"생존자({gender})"]
+        survivors[gender] = {
+            int(row["age_num"]): float(row["val_2024"])
+            for _, row in sv_rows.iterrows()
+            if pd.notna(row["val_2024"])
+        }
+
+    return {
+        "source": "통계청 생명표 (2024년 기준)",
+        "life_expectancy": life_expectancy,
+        "survivors": survivors,
+    }
+
+
+NPS_DATA = load_nps_summary()
+LIFE_DATA = load_life_table_summary()
+
+
+# ---------------------------------------------------------------------------
+# 3. 입력 검증 및 시뮬레이션 계산 로직
+# ---------------------------------------------------------------------------
+def validate_inputs(payload: dict) -> tuple[dict | None, str | None]:
+    """사용자 입력값을 검증하고 정제된 dict 또는 오류 메시지를 반환."""
+    if not isinstance(payload, dict):
+        return None, "요청 형식이 올바르지 않습니다. JSON 데이터를 전송해 주세요."
+
+    try:
+        current_age = int(payload.get("current_age", 0))
+        retirement_age = int(payload.get("retirement_age", 0))
+        target_monthly_living = int(payload.get("target_monthly_living", 0))
+        annual_return_rate = float(payload.get("annual_return_rate", 4.5))
+        inflation_rate = float(payload.get("inflation_rate", 2.0))
+        custom_monthly_add = int(payload.get("custom_monthly_add", 0) or 0)
+    except (TypeError, ValueError):
+        return None, "나이, 생활비, 수익률 등 숫자 입력칸에 올바른 숫자를 입력해 주세요."
+
+    gender = str(payload.get("gender", "전체")).strip()
+    pension_type = str(payload.get("pension_type", "완전노령연금")).strip()
+    salary_bracket = str(payload.get("salary_bracket", "5500_under")).strip()
+
+    if not (18 <= current_age <= 75):
+        return None, "현재 나이는 만 18세 이상 75세 이하로 입력해 주세요."
+    if not (current_age < retirement_age <= 80):
+        return None, "은퇴 희망 나이는 현재 나이보다 크고 80세 이하로 입력해 주세요."
+    if gender not in ("전체", "남자", "여자"):
+        return None, "성별 기준은 전체, 남자, 여자 중 하나를 선택해 주세요."
+    if pension_type not in NPS_DATA["records"]:
+        return None, f"선택하신 국민연금 유형('{pension_type}')을 원자료에서 찾을 수 없습니다."
+    if not (500_000 <= target_monthly_living <= 30_000_000):
+        return None, "희망 노후 월 생활비는 50만 원 이상 3,000만 원 이하로 입력해 주세요."
+    if salary_bracket not in ("5500_under", "5500_over"):
+        return None, "총급여 구간 선택값이 올바르지 않습니다."
+    if not (0.0 <= annual_return_rate <= 15.0):
+        return None, "개인연금 예상 연 수익률은 0% 이상 15% 이하로 입력해 주세요."
+    if not (0.0 <= inflation_rate <= 10.0):
+        return None, "예상 물가상승률은 0% 이상 10% 이하로 입력해 주세요."
+    if custom_monthly_add < 0 or custom_monthly_add > 5_000_000:
+        return None, "직접 입력 월 납입액은 0원 이상 500만 원 이하로 입력해 주세요."
+
+    return {
+        "current_age": current_age,
+        "retirement_age": retirement_age,
+        "gender": gender,
+        "pension_type": pension_type,
+        "target_monthly_living": target_monthly_living,
+        "salary_bracket": salary_bracket,
+        "annual_return_rate": annual_return_rate,
+        "inflation_rate": inflation_rate,
+        "custom_monthly_add": custom_monthly_add,
+    }, None
+
+
+def calc_life_annuity_monthly(nest_egg: float, retirement_age: int, gender: str, payout_rate: float = 0.025) -> int:
+    """생명표 생존자 수(l_x)를 이용해 종신형 월 수령액(세후) 근사 계산."""
+    if nest_egg <= 0:
+        return 0
+    sv_map = LIFE_DATA["survivors"][gender]
+    l_retire = sv_map.get(retirement_age, sv_map.get(65, 91814.0))
+    if l_retire <= 0:
+        return 0
+
+    # 은퇴 나이부터 100세까지 생존확률 가중 연금현가계수(연 단위 -> 월 환산)
+    pv_factor_years = 0.0
+    for age in range(retirement_age + 1, 101):
+        t = age - retirement_age
+        l_age = sv_map.get(age, 0.0)
+        prob_survive = l_age / l_retire
+        pv_factor_years += prob_survive / ((1.0 + payout_rate) ** t)
+
+    if pv_factor_years <= 0:
+        return 0
+    annual_gross = nest_egg / pv_factor_years
+    monthly_after_tax = (annual_gross / 12.0) * (1.0 - PENSION_INCOME_TAX_RATE)
+    return round(monthly_after_tax)
+
+
+def run_simulation(params: dict) -> dict:
+    """원자료 기반 핵심 지표 및 개인연금 납입 시나리오 계산."""
+    current_age = params["current_age"]
+    retirement_age = params["retirement_age"]
+    gender = params["gender"]
+    pension_type = params["pension_type"]
+    target_living = params["target_monthly_living"]
+    salary_bracket = params["salary_bracket"]
+    annual_return = params["annual_return_rate"] / 100.0
+    inflation = params["inflation_rate"] / 100.0
+
+    # 1) 국민연금 원자료 수령액
+    nps_record = NPS_DATA["records"][pension_type]
+    nps_monthly = nps_record["avg_monthly"]
+    nps_coverage_pct = round((nps_monthly / target_living) * 100, 1)
+    monthly_shortfall = max(0, target_living - nps_monthly)
+
+    # 2) 생명표 기반 은퇴 후 기대여명 & 총 부족 자금
+    life_exp_map = LIFE_DATA["life_expectancy"][gender]
+    life_expectancy_years = round(life_exp_map.get(retirement_age, 21.71), 2)
+    retire_months = max(12, round(life_expectancy_years * 12))
+    years_to_retire = retirement_age - current_age
+    accum_months = years_to_retire * 12
+
+    total_shortfall_today = round(monthly_shortfall * retire_months)
+    inflation_factor = (1.0 + inflation) ** years_to_retire
+    future_monthly_shortfall = round(monthly_shortfall * inflation_factor)
+
+    # 3) 세액공제율
+    tax_credit_rate = 0.165 if salary_bracket == "5500_under" else 0.132
+
+    # 4) 시나리오 목록 구성 (단독, 10만, 30만, 50만 + 사용자 직접 입력이 있으면 추가)
+    add_amounts = [0, 100_000, 300_000, 500_000]
+    if params["custom_monthly_add"] > 0 and params["custom_monthly_add"] not in add_amounts:
+        add_amounts.append(params["custom_monthly_add"])
+        add_amounts.sort()
+
+    r_m = annual_return / 12.0
+    # 은퇴 후 인출기 보수적 운용이율 (연 2.5% 공시이율 기준)
+    payout_r_m = 0.025 / 12.0
+
+    scenarios = []
+    for add_monthly in add_amounts:
+        if add_monthly == 0:
+            label = "국민연금 단독"
+            nest_egg = 0
+            private_fixed_after_tax = 0
+            private_life_after_tax = 0
+            annual_tax_refund = 0
+        else:
+            label = f"월 {add_monthly // 10_000:,}만 원 추가"
+            if r_m > 0:
+                nest_egg = round(add_monthly * (((1.0 + r_m) ** accum_months - 1.0) / r_m))
+            else:
+                nest_egg = round(add_monthly * accum_months)
+
+            # 확정기간형 (기대여명 기간 인출, 연금소득세 5.5% 차감)
+            if payout_r_m > 0:
+                gross_fixed = nest_egg * (payout_r_m / (1.0 - (1.0 + payout_r_m) ** (-retire_months)))
+            else:
+                gross_fixed = nest_egg / retire_months
+            private_fixed_after_tax = round(gross_fixed * (1.0 - PENSION_INCOME_TAX_RATE))
+
+            # 종신형 (생명표 생존확률 반영)
+            private_life_after_tax = calc_life_annuity_monthly(nest_egg, retirement_age, gender)
+
+            # 연말정산 세액공제 환급액
+            annual_contrib = add_monthly * 12
+            eligible_contrib = min(annual_contrib, TAX_CREDIT_LIMIT_WON)
+            annual_tax_refund = round(eligible_contrib * tax_credit_rate)
+
+        total_monthly_cashflow = nps_monthly + private_fixed_after_tax
+        # 물가상승 반영 실질 구매력 비교용(현재가치 환산)
+        real_private_monthly = round(private_fixed_after_tax / inflation_factor)
+        real_total_cashflow = nps_monthly + real_private_monthly
+        coverage_pct = round((total_monthly_cashflow / target_living) * 100, 1)
+        real_coverage_pct = round((real_total_cashflow / target_living) * 100, 1)
+        remaining_shortfall = max(0, target_living - total_monthly_cashflow)
+
+        scenarios.append({
+            "label": label,
+            "monthly_add": add_monthly,
+            "total_principal": add_monthly * accum_months,
+            "estimated_nest_egg": nest_egg,
+            "private_monthly_fixed": private_fixed_after_tax,
+            "private_monthly_life": private_life_after_tax,
+            "total_monthly_cashflow": total_monthly_cashflow,
+            "real_total_cashflow": real_total_cashflow,
+            "coverage_pct": coverage_pct,
+            "real_coverage_pct": real_coverage_pct,
+            "remaining_shortfall": remaining_shortfall,
+            "annual_tax_refund": annual_tax_refund,
+            "effective_monthly_cost": max(0, add_monthly - round(annual_tax_refund / 12)),
+        })
+
+    return {
+        "inputs": params,
+        "core_metrics": {
+            "nps_monthly": nps_monthly,
+            "nps_coverage_pct": nps_coverage_pct,
+            "monthly_shortfall": monthly_shortfall,
+            "future_monthly_shortfall": future_monthly_shortfall,
+            "years_to_retire": years_to_retire,
+            "life_expectancy_years": life_expectancy_years,
+            "retire_months": retire_months,
+            "total_shortfall_today": total_shortfall_today,
+            "tax_credit_rate_pct": round(tax_credit_rate * 100, 1),
+        },
+        "scenarios": scenarios,
+        "verification": {
+            "nps_source": NPS_DATA["source"],
+            "nps_period_range": NPS_DATA["period_range"],
+            "nps_latest_period": NPS_DATA["latest_period"],
+            "nps_type_name": pension_type,
+            "nps_type_recipients": nps_record["recipients"],
+            "nps_type_total_amount": nps_record["total_amount"],
+            "nps_type_avg_formula": f"{nps_record['total_amount']:,}원 ÷ {nps_record['recipients']:,}명 = {nps_monthly:,}원",
+            "nps_overall_avg": NPS_DATA["overall_avg_monthly"],
+            "life_source": LIFE_DATA["source"],
+            "life_age_gender": f"{retirement_age}세 ({gender})",
+            "life_expectancy_years": life_expectancy_years,
+        },
+    }
+
+
+# ---------------------------------------------------------------------------
+# 4. Gemini API 맞춤형 해석 리포트 생성
+# ---------------------------------------------------------------------------
+def build_fallback_report(sim_result: dict) -> str:
+    """Gemini API 키가 없거나 호출 실패 시 계산 수치 기반 기본 리포트 반환."""
+    m = sim_result["core_metrics"]
+    p = sim_result["inputs"]
+    scenarios = sim_result["scenarios"]
+
+    best_30 = next((s for s in scenarios if s["monthly_add"] == 300_000), scenarios[-1])
+    best_50 = next((s for s in scenarios if s["monthly_add"] == 500_000), scenarios[-1])
+
+    return (
+        f"### 1. 국민연금 단독 수령 시 노후 진단\n"
+        f"- 선택하신 **{p['pension_type']}**의 최신 원자료({sim_result['verification']['nps_latest_period']}) 기준 "
+        f"1인당 월평균 수령액은 **{m['nps_monthly']:,}원**입니다.\n"
+        f"- 희망 노후 월 생활비 **{p['target_monthly_living']:,}원** 대비 충족률은 **{m['nps_coverage_pct']}%**로, "
+        f"매월 **{m['monthly_shortfall']:,}원**의 부족분이 발생합니다.\n"
+        f"- 통계청 생명표 기준 {p['retirement_age']}세({p['gender']})의 기대여명 **{m['life_expectancy_years']}년** 동안 "
+        f"현재가치 기준 총 부족 자금은 약 **{m['total_shortfall_today']:,}원**입니다.\n\n"
+        f"### 2. 개인연금 추가 납입 시나리오 비교\n"
+        f"- 은퇴까지 **{m['years_to_retire']}년** 동안 연 {p['annual_return_rate']}%로 적립 시, "
+        f"**월 30만 원**을 추가 납입하면 은퇴 시점 예상 적립금 **{best_30['estimated_nest_egg']:,}원**을 모아 "
+        f"노후 월 현금흐름이 **{best_30['total_monthly_cashflow']:,}원**(충족률 {best_30['coverage_pct']}%)까지 올라갑니다.\n"
+        f"- **월 50만 원**을 추가 납입하면 총 월 현금흐름 **{best_50['total_monthly_cashflow']:,}원**(충족률 {best_50['coverage_pct']}%)을 기대할 수 있습니다.\n\n"
+        f"### 3. 연말정산 세액공제 활용 전략\n"
+        f"- 적용 세액공제율 **{m['tax_credit_rate_pct']}%** 기준으로, 월 30만 원 납입 시 매년 약 **{best_30['annual_tax_refund']:,}원**, "
+        f"월 50만 원 납입 시 매년 약 **{best_50['annual_tax_refund']:,}원**의 세금을 돌려받습니다.\n"
+        f"- 환급금을 연금계좌에 재투자하면 실질 월 부담액을 낮추면서도 은퇴 자금을 더 빠르게 키울 수 있습니다."
+    )
+
+
+def generate_ai_report(sim_result: dict) -> tuple[str, str]:
+    """계산된 수치를 바탕으로 Gemini API에 맞춤형 해석 리포트 요청."""
+    api_key = os.getenv("GEMINI_API_KEY", "").strip()
+    model_name = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip() or "gemini-2.5-flash"
+
+    if not api_key or api_key == "your_gemini_api_key_here":
+        logger.info("GEMINI_API_KEY가 설정되지 않아 계산 기반 기본 해석 리포트를 사용합니다.")
+        return build_fallback_report(sim_result), "fallback_no_key"
+
+    m = sim_result["core_metrics"]
+    p = sim_result["inputs"]
+    scenario_lines = "\n".join(
+        f"- {s['label']}: 예상 적립금 {s['estimated_nest_egg']:,}원 / 세후 개인연금(확정형) 월 {s['private_monthly_fixed']:,}원 / "
+        f"총 월 현금흐름 {s['total_monthly_cashflow']:,}원 (충족률 {s['coverage_pct']}%, 물가반영 실질 {s['real_coverage_pct']}%) / "
+        f"연간 세액공제 환급 {s['annual_tax_refund']:,}원"
+        for s in sim_result["scenarios"]
+    )
+
+    prompt = f"""당신은 청년층의 노후 준비를 돕는 친절하고 객관적인 재무 데이터 분석가입니다.
+아래는 국민연금공단 원자료와 통계청 생명표를 바탕으로 Python이 직접 계산한 결과입니다.
+숫자를 새로 계산하거나 바꾸지 말고, 반드시 제공된 수치만 인용하여 한국어로 3단락(1. 현재 국민연금 진단, 2. 추가 납입 시나리오 비교, 3. 세액공제 및 실행 팁)의 맞춤형 해석 리포트를 마크다운 형식으로 작성하세요.
+
+[사용자 조건]
+- 현재 나이: 만 {p['current_age']}세 / 은퇴 희망 나이: 만 {p['retirement_age']}세 (적립 기간 {m['years_to_retire']}년)
+- 성별 기준: {p['gender']} (은퇴 시점 기대여명 {m['life_expectancy_years']}년)
+- 선택 국민연금 유형: {p['pension_type']} (원자료 1인당 월평균 {m['nps_monthly']:,}원)
+- 희망 노후 월 생활비: {p['target_monthly_living']:,}원
+- 개인연금 예상 연 수익률: {p['annual_return_rate']}% / 물가상승률: {p['inflation_rate']}%
+- 세액공제율: {m['tax_credit_rate_pct']}%
+
+[핵심 계산 결과]
+- 국민연금 생활비 충족률: {m['nps_coverage_pct']}%
+- 월 부족분(현재가치): {m['monthly_shortfall']:,}원 (은퇴 시점 물가반영 월 부족분: {m['future_monthly_shortfall']:,}원)
+- 기대여명 기준 총 부족 자금(현재가치): {m['total_shortfall_today']:,}원
+
+[개인연금 납입 시나리오]
+{scenario_lines}
+"""
+
+    try:
+        client = genai.Client(api_key=api_key)
+        response = client.models.generate_content(model=model_name, contents=prompt)
+        text = (response.text or "").strip()
+        if not text:
+            raise ValueError("Gemini API가 빈 응답을 반환했습니다.")
+        logger.info("Gemini API(%s) 리포트 생성 성공 (길이: %d자)", model_name, len(text))
+        return text, "gemini"
+    except Exception as exc:
+        logger.warning("Gemini API 호출 실패, 기본 리포트로 대체합니다: %s", exc)
+        return build_fallback_report(sim_result), "fallback_error"
+
+
+# ---------------------------------------------------------------------------
+# 5. Flask Routes
+# ---------------------------------------------------------------------------
+@app.route("/", methods=["GET"])
+def index():
+    pension_types = [
+        {"name": k, "description": v["description"], "avg_monthly": v["avg_monthly"]}
+        for k, v in NPS_DATA["records"].items()
+    ]
+    return render_template(
+        "index.html",
+        pension_types=pension_types,
+        nps_meta={
+            "source": NPS_DATA["source"],
+            "period_range": NPS_DATA["period_range"],
+            "latest_period": NPS_DATA["latest_period"],
+            "overall_avg": NPS_DATA["overall_avg_monthly"],
+        },
+    )
+
+
+@app.route("/analyze", methods=["POST"])
+def analyze():
+    payload = request.get_json(silent=True)
+    logger.info("POST /analyze 요청 수신: %s", payload)
+
+    params, err = validate_inputs(payload)
+    if err:
+        logger.warning("입력 검증 오류: %s", err)
+        return jsonify({"ok": False, "error": err}), 400
+
+    try:
+        sim_result = run_simulation(params)
+        logger.info(
+            "원자료 계산 완료: 유형=%s, 국민연금=%d원, 충족률=%.1f%%, 기대여명=%.2f년",
+            params["pension_type"],
+            sim_result["core_metrics"]["nps_monthly"],
+            sim_result["core_metrics"]["nps_coverage_pct"],
+            sim_result["core_metrics"]["life_expectancy_years"],
+        )
+
+        report_md, ai_status = generate_ai_report(sim_result)
+        sim_result["ai_report"] = report_md
+        sim_result["ai_status"] = ai_status
+        sim_result["ok"] = True
+        return jsonify(sim_result), 200
+    except Exception as exc:
+        logger.exception("분석 처리 중 서버 오류 발생: %s", exc)
+        return jsonify({"ok": False, "error": "시뮬레이션 계산 중 오류가 발생했습니다. 입력값을 다시 확인해 주세요."}), 500
+
+
+if __name__ == "__main__":
+    port = int(os.getenv("PORT", "5000"))
+    debug = os.getenv("FLASK_DEBUG", "true").lower() == "true"
+    logger.info("청년 연금 비교 시뮬레이터 서버 시작 (http://127.0.0.1:%d)", port)
+    app.run(host="127.0.0.1", port=port, debug=debug)

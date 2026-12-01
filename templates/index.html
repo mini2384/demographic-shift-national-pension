@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>청년 노후 연금 비교 시뮬레이터</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+</head>
+<body>
+  <header class="hero">
+    <div class="container">
+      <div class="badge">원자료 기반 연금 시뮬레이션</div>
+      <h1>청년 노후 연금 비교 시뮬레이터</h1>
+      <p class="subtitle">
+        국민연금공단 <strong>{{ nps_meta.latest_period }}</strong> 지급통계와 통계청 <strong>생명표(2024)</strong>를 바탕으로<br />
+        국민연금 단독 수령 vs 개인연금(연금저축·IRP) 추가 납입 효과를 한눈에 비교합니다.
+      </p>
+    </div>
+  </header>
+
+  <main class="container main-grid">
+    <!-- 입력 폼 카드 -->
+    <section class="card form-card" aria-labelledby="form-title">
+      <h2 id="form-title">1. 나의 노후 조건 입력</h2>
+      <form id="pension-form" novalidate>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="current_age">현재 나이 (만)</label>
+            <input type="number" id="current_age" name="current_age" min="18" max="75" value="28" required />
+            <small>만 18세 ~ 75세</small>
+          </div>
+          <div class="form-group">
+            <label for="retirement_age">은퇴 희망 나이 (만)</label>
+            <input type="number" id="retirement_age" name="retirement_age" min="30" max="80" value="65" required />
+            <small>현재 나이보다 크게 입력</small>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="gender">기대여명 성별 기준</label>
+            <select id="gender" name="gender">
+              <option value="전체" selected>전체 평균</option>
+              <option value="남자">남자</option>
+              <option value="여자">여자</option>
+            </select>
+            <small>통계청 생명표 인출 기간 산정용</small>
+          </div>
+          <div class="form-group">
+            <label for="salary_bracket">총급여 구간 (세액공제율)</label>
+            <select id="salary_bracket" name="salary_bracket">
+              <option value="5500_under" selected>총급여 5,500만 원 이하 (16.5%)</option>
+              <option value="5500_over">총급여 5,500만 원 초과 (13.2%)</option>
+            </select>
+            <small>연금저축·IRP 합산 연 900만 원 한도</small>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="pension_type">예상 국민연금 수급 유형</label>
+          <select id="pension_type" name="pension_type">
+            {% for pt in pension_types %}
+              <option value="{{ pt.name }}" {% if pt.name == '완전노령연금' %}selected{% endif %}>
+                {{ pt.name }} (월평균 {{ "{:,}".format(pt.avg_monthly) }}원) — {{ pt.description }}
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="target_monthly_living">희망 노후 월 생활비 (원)</label>
+          <input type="number" id="target_monthly_living" name="target_monthly_living" min="500000" max="30000000" step="100000" value="2500000" required />
+          <div class="preset-buttons" role="group" aria-label="생활비 빠른 선택">
+            <button type="button" class="preset-btn" data-target="2000000">200만 원</button>
+            <button type="button" class="preset-btn active" data-target="2500000">250만 원</button>
+            <button type="button" class="preset-btn" data-target="3000000">300만 원</button>
+            <button type="button" class="preset-btn" data-target="3500000">350만 원</button>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="annual_return_rate">개인연금 예상 연 수익률 (%)</label>
+            <input type="number" id="annual_return_rate" name="annual_return_rate" min="0" max="15" step="0.1" value="4.5" required />
+            <small>안정형 2~3% / 중립형 4~5% / 공격형 6~8%</small>
+          </div>
+          <div class="form-group">
+            <label for="inflation_rate">예상 연 물가상승률 (%)</label>
+            <input type="number" id="inflation_rate" name="inflation_rate" min="0" max="10" step="0.1" value="2.0" required />
+            <small>구매력 비교용 (기본 2.0%)</small>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="custom_monthly_add">추가 비교할 월 납입액 (선택, 원)</label>
+          <input type="number" id="custom_monthly_add" name="custom_monthly_add" min="0" max="5000000" step="50000" value="0" placeholder="예: 200000 (미입력 시 0/10/30/50만 원 비교)" />
+        </div>
+
+        <div id="error-box" class="alert alert-error hidden" role="alert"></div>
+
+        <button type="submit" id="submit-btn" class="btn-primary">
+          <span class="btn-text">원자료 기반 시뮬레이션 실행</span>
+          <span class="spinner hidden" aria-hidden="true"></span>
+        </button>
+      </form>
+    </section>
+
+    <!-- 결과 영역 -->
+    <section class="results-column">
+      <div id="empty-state" class="card empty-state">
+        <h3>왼쪽 조건을 입력하고 시뮬레이션을 실행해 보세요</h3>
+        <p>
+          국민연금공단 원자료(<strong>{{ nps_meta.period_range }}</strong>)와 통계청 생명표를 Python으로 직접 계산해
+          <strong>월 부족분, 필요 노후 자금, 개인연금 추가 납입 효과, 세액공제 환급액</strong>을 보여드립니다.
+        </p>
+      </div>
+
+      <div id="results-area" class="hidden">
+        <!-- 핵심 지표 카드 4종 -->
+        <div class="metrics-grid">
+          <article class="metric-card">
+            <span class="metric-label">국민연금 월평균 수령액</span>
+            <strong class="metric-value" id="m-nps-monthly">-</strong>
+            <span class="metric-sub" id="m-nps-type">-</span>
+          </article>
+          <article class="metric-card">
+            <span class="metric-label">국민연금 단독 생활비 충족률</span>
+            <strong class="metric-value" id="m-nps-coverage">-</strong>
+            <span class="metric-sub" id="m-monthly-shortfall">-</span>
+          </article>
+          <article class="metric-card">
+            <span class="metric-label">은퇴 후 기대여명 (인출기간)</span>
+            <strong class="metric-value" id="m-life-exp">-</strong>
+            <span class="metric-sub" id="m-accum-years">-</span>
+          </article>
+          <article class="metric-card highlight">
+            <span class="metric-label">기대여명 기준 총 부족 자금</span>
+            <strong class="metric-value" id="m-total-shortfall">-</strong>
+            <span class="metric-sub" id="m-future-shortfall">-</span>
+          </article>
+        </div>
+
+        <!-- 시나리오 비교 차트 -->
+        <section class="card">
+          <div class="section-header">
+            <h2>2. 시나리오별 노후 월 현금흐름 비교</h2>
+            <span class="legend">
+              <i class="dot dot-nps"></i> 국민연금
+              <i class="dot dot-private"></i> 개인연금(세후 확정형)
+              <i class="dot dot-target"></i> 희망 생활비 기준선
+            </span>
+          </div>
+          <div id="chart-container" class="chart-container"></div>
+        </section>
+
+        <!-- 시나리오 상세 표 -->
+        <section class="card">
+          <h2>3. 개인연금 추가 납입 &amp; 연말정산 세액공제 비교표</h2>
+          <div class="table-wrap">
+            <table id="scenario-table">
+              <thead>
+                <tr>
+                  <th>시나리오</th>
+                  <th>은퇴 시점 예상 적립금</th>
+                  <th>개인연금 월 수령액<br /><small>(확정형 / 종신형)</small></th>
+                  <th>총 월 현금흐름<br /><small>(충족률)</small></th>
+                  <th>연 세액공제 환급액</th>
+                  <th>세액공제 반영<br />실질 월 부담</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <p class="table-note">
+            * 개인연금 월 수령액은 은퇴 후 연 2.5% 안정 운용 및 연금소득세 5.5%를 차감한 세후 기준입니다. 종신형은 통계청 2024 생명표 생존율을 반영한 참고치입니다.
+          </p>
+        </section>
+
+        <!-- AI 해석 리포트 -->
+        <section class="card">
+          <div class="section-header">
+            <h2>4. 맞춤형 해석 리포트 <span id="ai-badge" class="ai-badge"></span></h2>
+            <div class="action-buttons">
+              <button type="button" id="copy-btn" class="btn-secondary">결과 복사</button>
+              <button type="button" id="download-btn" class="btn-secondary">Markdown 다운로드</button>
+            </div>
+          </div>
+          <div id="ai-report-body" class="ai-report"></div>
+        </section>
+
+        <!-- 원자료 검증 영역 -->
+        <section class="card verification-card">
+          <h2>5. 원자료 검증 정보</h2>
+          <ul id="verification-list" class="verification-list"></ul>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      본 시뮬레이터의 모든 수치는 국민연금공단 노령종류별 지급현황 및 통계청 생명표 원자료를 바탕으로 Python에서 직접 계산됩니다.
+    </div>
+  </footer>
+
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
