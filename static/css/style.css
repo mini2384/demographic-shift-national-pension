@@ -944,6 +944,53 @@ th {
   display: block;
 }
 
+/* 상단 예상 자산 고갈 시점 대형 배너 */
+.top-depletion-banner {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 20px 24px;
+  background: linear-gradient(135deg, rgba(239, 68, 68, 0.1) 0%, rgba(245, 158, 11, 0.08) 100%);
+  border: 1.5px solid rgba(239, 68, 68, 0.45);
+}
+
+.top-depletion-banner.safe {
+  background: linear-gradient(135deg, rgba(15, 157, 122, 0.12) 0%, rgba(76, 139, 245, 0.08) 100%);
+  border-color: var(--accent);
+}
+
+.top-depletion-left {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.top-depletion-label {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.top-depletion-age {
+  font-size: 2.05rem;
+  font-weight: 800;
+  line-height: 1.2;
+  color: var(--warning);
+  letter-spacing: -0.02em;
+}
+
+.top-depletion-banner.safe .top-depletion-age {
+  color: var(--accent);
+}
+
+.top-depletion-sub {
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
 /* 가치 기준 토글 및 1:1 비교 카드 */
 .value-mode-bar {
   display: flex;

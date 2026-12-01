@@ -498,14 +498,30 @@ function renderDepletionChart() {
   );
 
   const badge = document.getElementById("depletion-badge");
+  const topBanner = document.getElementById("top-depletion-banner");
+  const topAgeEl = document.getElementById("top-depletion-age");
+  const topScenarioEl = document.getElementById("top-depletion-scenario");
+  const topSubEl = document.getElementById("top-depletion-sub");
+
+  const scenarioLabel = `월 ${(selectedDepletionMonthlyAdd / 10000).toLocaleString("ko-KR")}만 원 추가 납입 기준`;
+  topScenarioEl.textContent = scenarioLabel;
+
   if (depletionExactAge !== null) {
     const ageLabel = Math.round(depletionExactAge);
     badge.textContent = `예상 고갈: ${ageLabel}세`;
     badge.classList.remove("safe");
+
+    topBanner.classList.remove("safe");
+    topAgeEl.textContent = `만 ${ageLabel}세 고갈 예상`;
+    topSubEl.textContent = `희망 월 생활비 ${formatManWon(p.target_monthly_living)} 유지 시 (물가 연 ${p.inflation_rate}% 반영)`;
   } else {
     const endBal = points[points.length - 1].balance;
     badge.textContent = `100세까지 유지 (잔액 ${formatAxisEok(endBal)})`;
     badge.classList.add("safe");
+
+    topBanner.classList.add("safe");
+    topAgeEl.textContent = `100세까지 고갈 없음`;
+    topSubEl.textContent = `만 100세 시점 예상 잔액 ${formatAxisEok(endBal)} (${valueMode === "real" ? "실질가치" : "명목가치"} 기준)`;
   }
 
   const svg = document.getElementById("depletion-svg");
