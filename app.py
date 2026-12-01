@@ -189,6 +189,7 @@ def validate_inputs(payload: dict) -> tuple[dict | None, str | None]:
     gender = str(payload.get("gender", "전체")).strip()
     pension_type = str(payload.get("pension_type", "완전노령연금")).strip()
     salary_bracket = str(payload.get("salary_bracket", "5500_under")).strip()
+    explanation_level = str(payload.get("explanation_level", "intermediate")).strip()
 
     if not (18 <= current_age <= 75):
         return None, "현재 나이는 만 18세 이상 75세 이하로 입력해 주세요."
@@ -202,6 +203,8 @@ def validate_inputs(payload: dict) -> tuple[dict | None, str | None]:
         return None, "희망 노후 월 생활비는 50만 원 이상 3,000만 원 이하로 입력해 주세요."
     if salary_bracket not in ("5500_under", "5500_over"):
         return None, "총급여 구간 선택값이 올바르지 않습니다."
+    if explanation_level not in ("beginner", "intermediate", "advanced"):
+        return None, "설명 수준은 초급, 중급, 고급 중 하나를 선택해 주세요."
     if not (0.0 <= annual_return_rate <= 15.0):
         return None, "개인연금 예상 연 수익률은 0% 이상 15% 이하로 입력해 주세요."
     if not (0.0 <= inflation_rate <= 10.0):
@@ -216,6 +219,7 @@ def validate_inputs(payload: dict) -> tuple[dict | None, str | None]:
         "pension_type": pension_type,
         "target_monthly_living": target_monthly_living,
         "salary_bracket": salary_bracket,
+        "explanation_level": explanation_level,
         "annual_return_rate": annual_return_rate,
         "inflation_rate": inflation_rate,
         "custom_monthly_add": custom_monthly_add,
@@ -374,15 +378,69 @@ def run_simulation(params: dict) -> dict:
 # ---------------------------------------------------------------------------
 # 4. Gemini API 맞춤형 해석 리포트 생성
 # ---------------------------------------------------------------------------
+LEVEL_GUIDES = {
+    "beginner": {
+        "label": "초급 (초등학생 눈높이)",
+        "instruction": "초등학생도 바로 이해할 수 있도록 '용돈 저금통', '돼지저금통 이자' 같은 쉬운 비유를 쓰고, 어려운 금융 용어(세액공제, 연금현가, 실질수익률 등)는 쉬운 말로 풀어서 다정하게 설명하세요.",
+    },
+    "intermediate": {
+        "label": "중급 (고등학생 눈높이)",
+        "instruction": "고등학생 경제·금융 수업 수준으로, 복리 효과·물가상승률·세액공제 개념을 명확하고 논리적으로 이해하기 쉽게 설명하세요.",
+    },
+    "advanced": {
+        "label": "고급 (성인 및 전문가 수준)",
+        "instruction": "성인 투자자 및 재무 전문가 수준으로, 명목/실질 구매력 괴리, 확정기간형과 생명표 생존율 기반 종신형 현금흐름 비교, 세제적격 연금계좌(연금저축·IRP 900만 원 한도) 세액공제 및 연금소득세(5.5%) 절세 효과를 정량적이고 전문적으로 분석하세요.",
+    },
+}
+
+
 def build_fallback_report(sim_result: dict) -> str:
-    """Gemini API 키가 없거나 호출 실패 시 계산 수치 기반 기본 리포트 반환."""
+    """Gemini API 키가 없거나 호출 실패 시 설명 수준(초급/중급/고급)에 맞춘 기본 리포트 반환."""
     m = sim_result["core_metrics"]
     p = sim_result["inputs"]
     scenarios = sim_result["scenarios"]
+    level = p.get("explanation_level", "intermediate")
 
     best_30 = next((s for s in scenarios if s["monthly_add"] == 300_000), scenarios[-1])
     best_50 = next((s for s in scenarios if s["monthly_add"] == 500_000), scenarios[-1])
 
+    if level == "beginner":
+        return (
+            f"### 1. 나라에서 주는 연금(국민연금)만으로는 얼마나 부족할까?\n"
+            f"- 어른이 되어 일을 쉬게 될 때 나라에서 매달 **약 {m['nps_monthly']:,}원**을 줘요. "
+            f"({p['pension_type']} 기준이에요!)\n"
+            f"- 하지만 내가 쓰고 싶은 한 달 생활비 **{p['target_monthly_living']:,}원**을 채우기엔 "
+            f"**{m['nps_coverage_pct']}%**만 모여서, 매달 **{m['monthly_shortfall']:,}원**이 더 필요해요.\n\n"
+            f"### 2. 개인 저금통(개인연금)을 하나 더 만들면 어떻게 될까?\n"
+            f"- 지금부터 **{m['years_to_retire']}년** 동안 매달 **30만 원**씩 따로 저금하면(연 {p['annual_return_rate']}% 이자), "
+            f"은퇴할 때 **{best_30['estimated_nest_egg']:,}원**이라는 큰 돈이 모여요!\n"
+            f"- 그러면 나라 연금과 합쳐서 매달 **{best_30['total_monthly_cashflow']:,}원**(목표의 {best_30['coverage_pct']}%)을 쓸 수 있어요. "
+            f"매달 **50만 원**을 모으면 **{best_50['total_monthly_cashflow']:,}원**까지 늘어나요.\n\n"
+            f"### 3. 세금 보너스(연말정산 환급)까지 챙겨요!\n"
+            f"- 저축을 열심히 하면 나라에서 매년 세금을 돌려주는데, 월 30만 원씩 모으면 1년에 약 **{best_30['annual_tax_refund']:,}원**, "
+            f"월 50만 원씩 모으면 약 **{best_50['annual_tax_refund']:,}원**을 보너스처럼 돌려받을 수 있답니다!"
+        )
+
+    if level == "advanced":
+        return (
+            f"### 1. 국민연금 단독 수령 기준 노후 현금흐름 갭(Gap) 분석\n"
+            f"- {sim_result['verification']['nps_latest_period']} 원자료 기준 **{p['pension_type']}**의 1인당 월평균 급여는 "
+            f"**{m['nps_monthly']:,}원**으로, 목표 월 생활비 **{p['target_monthly_living']:,}원** 대비 소득대체 충족률은 **{m['nps_coverage_pct']}%**입니다.\n"
+            f"- 현재가치 기준 월 부족분은 **{m['monthly_shortfall']:,}원**이나, 은퇴까지 **{m['years_to_retire']}년**간 연 {p['inflation_rate']}% 물가상승을 반영하면 "
+            f"은퇴 시점 명목 부족분은 월 **{m['future_monthly_shortfall']:,}원**으로 확대됩니다. "
+            f"통계청 생명표({p['retirement_age']}세 {p['gender']} 기대여명 **{m['life_expectancy_years']}년**, {m['retire_months']}개월) 기준 현재가치 총 부족 재원은 **{m['total_shortfall_today']:,}원**입니다.\n\n"
+            f"### 2. 세제적격 사적연금 적립 및 인출 방식별(확정형 vs 종신형) 비교\n"
+            f"- **월 30만 원 추가 납입** 시(적립기 연 {p['annual_return_rate']}% 복리): 은퇴 시점 적립금 **{best_30['estimated_nest_egg']:,}원**, "
+            f"세후 확정기간형(연 2.5% 운용·연금소득세 5.5% 차감) 월 **{best_30['private_monthly_fixed']:,}원** / 생명표 생존확률 가중 종신형 월 **{best_30['private_monthly_life']:,}원**으로 "
+            f"총 월 현금흐름 **{best_30['total_monthly_cashflow']:,}원**(명목 충족률 {best_30['coverage_pct']}%, 물가반영 실질 충족률 {best_30['real_coverage_pct']}%)을 달성합니다.\n"
+            f"- **월 50만 원 추가 납입** 시 총 적립금 **{best_50['estimated_nest_egg']:,}원**, 합산 월 현금흐름 **{best_50['total_monthly_cashflow']:,}원**({best_50['coverage_pct']}%)으로 목표 생활비를 초과 확보합니다.\n\n"
+            f"### 3. 세제 최적화 및 포트폴리오 운용 제언\n"
+            f"- 적용 세액공제율 **{m['tax_credit_rate_pct']}%**(연금저축·IRP 합산 연 900만 원 한도) 기준, 월 30만 원 납입 시 연 **{best_30['annual_tax_refund']:,}원**(실질 월 부담 **{best_30['effective_monthly_cost']:,}원**), "
+            f"월 50만 원 납입 시 연 **{best_50['annual_tax_refund']:,}원**(실질 월 부담 **{best_50['effective_monthly_cost']:,}원**)의 절세 효과가 발생합니다.\n"
+            f"- 장기 적립기에는 TDF·글로벌 인덱스 ETF 중심의 위험자산 비중을 유지하고, 수령기에는 사적연금 분리과세 한도(연 1,500만 원) 이내로 인출 기간을 분산 설계하는 것이 유리합니다."
+        )
+
+    # default: intermediate (고등학생 수준)
     return (
         f"### 1. 국민연금 단독 수령 시 노후 진단\n"
         f"- 선택하신 **{p['pension_type']}**의 최신 원자료({sim_result['verification']['nps_latest_period']}) 기준 "
@@ -391,15 +449,15 @@ def build_fallback_report(sim_result: dict) -> str:
         f"매월 **{m['monthly_shortfall']:,}원**의 부족분이 발생합니다.\n"
         f"- 통계청 생명표 기준 {p['retirement_age']}세({p['gender']})의 기대여명 **{m['life_expectancy_years']}년** 동안 "
         f"현재가치 기준 총 부족 자금은 약 **{m['total_shortfall_today']:,}원**입니다.\n\n"
-        f"### 2. 개인연금 추가 납입 시나리오 비교\n"
-        f"- 은퇴까지 **{m['years_to_retire']}년** 동안 연 {p['annual_return_rate']}%로 적립 시, "
+        f"### 2. 개인연금 추가 납입과 복리 효과 비교\n"
+        f"- 은퇴까지 **{m['years_to_retire']}년** 동안 연 {p['annual_return_rate']}%의 복리로 적립 시, "
         f"**월 30만 원**을 추가 납입하면 은퇴 시점 예상 적립금 **{best_30['estimated_nest_egg']:,}원**을 모아 "
         f"노후 월 현금흐름이 **{best_30['total_monthly_cashflow']:,}원**(충족률 {best_30['coverage_pct']}%)까지 올라갑니다.\n"
         f"- **월 50만 원**을 추가 납입하면 총 월 현금흐름 **{best_50['total_monthly_cashflow']:,}원**(충족률 {best_50['coverage_pct']}%)을 기대할 수 있습니다.\n\n"
         f"### 3. 연말정산 세액공제 활용 전략\n"
         f"- 적용 세액공제율 **{m['tax_credit_rate_pct']}%** 기준으로, 월 30만 원 납입 시 매년 약 **{best_30['annual_tax_refund']:,}원**, "
         f"월 50만 원 납입 시 매년 약 **{best_50['annual_tax_refund']:,}원**의 세금을 돌려받습니다.\n"
-        f"- 환급금을 연금계좌에 재투자하면 실질 월 부담액을 낮추면서도 은퇴 자금을 더 빠르게 키울 수 있습니다."
+        f"- 환급금을 연금계좌에 다시 넣으면 내 돈 부담은 줄이면서도 은퇴 자금을 더 빠르게 키울 수 있습니다."
     )
 
 
@@ -414,16 +472,20 @@ def generate_ai_report(sim_result: dict) -> tuple[str, str]:
 
     m = sim_result["core_metrics"]
     p = sim_result["inputs"]
+    level_info = LEVEL_GUIDES.get(p.get("explanation_level", "intermediate"), LEVEL_GUIDES["intermediate"])
     scenario_lines = "\n".join(
         f"- {s['label']}: 예상 적립금 {s['estimated_nest_egg']:,}원 / 세후 개인연금(확정형) 월 {s['private_monthly_fixed']:,}원 / "
-        f"총 월 현금흐름 {s['total_monthly_cashflow']:,}원 (충족률 {s['coverage_pct']}%, 물가반영 실질 {s['real_coverage_pct']}%) / "
-        f"연간 세액공제 환급 {s['annual_tax_refund']:,}원"
+        f"종신형 월 {s['private_monthly_life']:,}원 / 총 월 현금흐름 {s['total_monthly_cashflow']:,}원 "
+        f"(충족률 {s['coverage_pct']}%, 물가반영 실질 {s['real_coverage_pct']}%) / 연간 세액공제 환급 {s['annual_tax_refund']:,}원"
         for s in sim_result["scenarios"]
     )
 
     prompt = f"""당신은 청년층의 노후 준비를 돕는 친절하고 객관적인 재무 데이터 분석가입니다.
 아래는 국민연금공단 원자료와 통계청 생명표를 바탕으로 Python이 직접 계산한 결과입니다.
 숫자를 새로 계산하거나 바꾸지 말고, 반드시 제공된 수치만 인용하여 한국어로 3단락(1. 현재 국민연금 진단, 2. 추가 납입 시나리오 비교, 3. 세액공제 및 실행 팁)의 맞춤형 해석 리포트를 마크다운 형식으로 작성하세요.
+
+[설명 수준 지침 - {level_info['label']}]
+{level_info['instruction']}
 
 [사용자 조건]
 - 현재 나이: 만 {p['current_age']}세 / 은퇴 희망 나이: 만 {p['retirement_age']}세 (적립 기간 {m['years_to_retire']}년)

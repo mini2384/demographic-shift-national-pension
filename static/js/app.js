@@ -2,23 +2,196 @@ const form = document.getElementById("pension-form");
 const submitBtn = document.getElementById("submit-btn");
 const btnText = submitBtn.querySelector(".btn-text");
 const spinner = submitBtn.querySelector(".spinner");
+const loadingIndicator = document.getElementById("loading-indicator");
 const errorBox = document.getElementById("error-box");
 const emptyState = document.getElementById("empty-state");
 const resultsArea = document.getElementById("results-area");
 const copyBtn = document.getElementById("copy-btn");
 const downloadBtn = document.getElementById("download-btn");
+const themeToggleBtn = document.getElementById("theme-toggle");
+const themeIcon = document.getElementById("theme-icon");
+const themeLabel = document.getElementById("theme-label");
+const resetUnpinnedBtn = document.getElementById("reset-unpinned-btn");
 
 let latestResult = null;
+let isSubmitting = false;
+
+const DEFAULTS = {
+  current_age: "28",
+  retirement_age: "65",
+  gender: "전체",
+  salary_bracket: "5500_under",
+  pension_type: "완전노령연금",
+  target_monthly_living: "2500000",
+  annual_return_rate: "4.5",
+  inflation_rate: "2.0",
+  custom_monthly_add: "0",
+  explanation_level: "intermediate",
+};
+
+const LEVEL_NAMES = {
+  beginner: "초급 (초등학생 눈높이)",
+  intermediate: "중급 (고등학생 눈높이)",
+  advanced: "고급 (성인·전문가)",
+};
+
+// ---------------------------------------------------------------------------
+// 1. 다크모드 설정 (localStorage 저장)
+// ---------------------------------------------------------------------------
+function applyTheme(theme) {
+  document.documentElement.setAttribute("data-theme", theme);
+  localStorage.setItem("ypp_theme", theme);
+  if (theme === "dark") {
+    themeIcon.textContent = "☀️";
+    themeLabel.textContent = "라이트모드";
+  } else {
+    themeIcon.textContent = "🌙";
+    themeLabel.textContent = "다크모드";
+  }
+}
+
+const savedTheme = localStorage.getItem("ypp_theme") ||
+  (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+applyTheme(savedTheme);
+
+themeToggleBtn.addEventListener("click", () => {
+  const current = document.documentElement.getAttribute("data-theme");
+  applyTheme(current === "dark" ? "light" : "dark");
+});
+
+// ---------------------------------------------------------------------------
+// 2. 원자료 바로가기 키보드 단축키 (Alt + 1 ~ 4)
+// ---------------------------------------------------------------------------
+document.addEventListener("keydown", (e) => {
+  if (e.altKey && ["1", "2", "3", "4"].includes(e.key)) {
+    const link = document.querySelector(`.shortcut-pill[data-shortcut="${e.key}"]`);
+    if (link) {
+      e.preventDefault();
+      window.open(link.href, "_blank", "noopener,noreferrer");
+    }
+  }
+});
+
+// ---------------------------------------------------------------------------
+// 3. 고정 항목 (Pin) 관리 (localStorage 저장)
+// ---------------------------------------------------------------------------
+function getPinnedMap() {
+  try {
+    return JSON.parse(localStorage.getItem("ypp_pinned") || "{}");
+  } catch {
+    return {};
+  }
+}
+
+function savePinnedMap(map) {
+  localStorage.setItem("ypp_pinned", JSON.stringify(map));
+}
+
+function getFieldValue(fieldId) {
+  if (fieldId === "explanation_level") {
+    const checked = document.querySelector('input[name="explanation_level"]:checked');
+    return checked ? checked.value : "intermediate";
+  }
+  const el = document.getElementById(fieldId);
+  return el ? el.value : "";
+}
+
+function setFieldValue(fieldId, value) {
+  if (fieldId === "explanation_level") {
+    const radio = document.querySelector(`input[name="explanation_level"][value="${value}"]`);
+    if (radio) radio.checked = true;
+    return;
+  }
+  const el = document.getElementById(fieldId);
+  if (el) el.value = value;
+}
+
+function syncPinUI() {
+  const pinned = getPinnedMap();
+  document.querySelectorAll(".pin-btn").forEach((btn) => {
+    const fieldId = btn.dataset.pin;
+    const isPinned = Object.prototype.hasOwnProperty.call(pinned, fieldId);
+    btn.classList.toggle("pinned", isPinned);
+    btn.setAttribute("aria-pressed", isPinned ? "true" : "false");
+    btn.title = isPinned ? "고정 해제하기" : "이 항목 고정하기";
+    const el = document.getElementById(fieldId);
+    if (el) el.classList.toggle("is-pinned", isPinned);
+  });
+}
+
+function restorePinnedValues() {
+  const pinned = getPinnedMap();
+  Object.entries(pinned).forEach(([fieldId, val]) => {
+    setFieldValue(fieldId, val);
+  });
+  syncPinUI();
+}
+
+document.querySelectorAll(".pin-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const fieldId = btn.dataset.pin;
+    const pinned = getPinnedMap();
+    if (Object.prototype.hasOwnProperty.call(pinned, fieldId)) {
+      delete pinned[fieldId];
+    } else {
+      pinned[fieldId] = getFieldValue(fieldId);
+    }
+    savePinnedMap(pinned);
+    syncPinUI();
+  });
+});
+
+// 고정된 항목 값이 변경되면 저장된 고정값도 최신화
+Object.keys(DEFAULTS).forEach((fieldId) => {
+  if (fieldId === "explanation_level") {
+    document.querySelectorAll('input[name="explanation_level"]').forEach((r) => {
+      r.addEventListener("change", () => {
+        const pinned = getPinnedMap();
+        if (Object.prototype.hasOwnProperty.call(pinned, fieldId)) {
+          pinned[fieldId] = r.value;
+          savePinnedMap(pinned);
+        }
+      });
+    });
+  } else {
+    const el = document.getElementById(fieldId);
+    if (el) {
+      el.addEventListener("change", () => {
+        const pinned = getPinnedMap();
+        if (Object.prototype.hasOwnProperty.call(pinned, fieldId)) {
+          pinned[fieldId] = el.value;
+          savePinnedMap(pinned);
+        }
+      });
+    }
+  }
+});
+
+resetUnpinnedBtn.addEventListener("click", () => {
+  const pinned = getPinnedMap();
+  Object.entries(DEFAULTS).forEach(([fieldId, defVal]) => {
+    if (!Object.prototype.hasOwnProperty.call(pinned, fieldId)) {
+      setFieldValue(fieldId, defVal);
+    }
+  });
+});
+
+restorePinnedValues();
 
 // 생활비 프리셋 버튼
 document.querySelectorAll(".preset-btn").forEach((btn) => {
   btn.addEventListener("click", () => {
     document.querySelectorAll(".preset-btn").forEach((b) => b.classList.remove("active"));
     btn.classList.add("active");
-    document.getElementById("target_monthly_living").value = btn.dataset.target;
+    const targetInput = document.getElementById("target_monthly_living");
+    targetInput.value = btn.dataset.target;
+    targetInput.dispatchEvent(new Event("change"));
   });
 });
 
+// ---------------------------------------------------------------------------
+// 4. 유틸리티 및 렌더링
+// ---------------------------------------------------------------------------
 function formatWon(num) {
   return `${Math.round(num).toLocaleString("ko-KR")}원`;
 }
@@ -34,9 +207,11 @@ function clearError() {
 }
 
 function setLoading(loading) {
+  isSubmitting = loading;
   submitBtn.disabled = loading;
   btnText.textContent = loading ? "원자료 계산 및 AI 분석 중..." : "원자료 기반 시뮬레이션 실행";
   spinner.classList.toggle("hidden", !loading);
+  loadingIndicator.classList.toggle("hidden", !loading);
 }
 
 function validateFrontend(data) {
@@ -135,6 +310,7 @@ function buildMarkdownReport(res) {
 - 예상 국민연금 유형: ${p.pension_type}
 - 희망 노후 월 생활비: ${formatWon(p.target_monthly_living)}
 - 개인연금 예상 수익률: ${p.annual_return_rate}% / 물가상승률: ${p.inflation_rate}%
+- 설명 수준: ${LEVEL_NAMES[p.explanation_level] || p.explanation_level}
 
 ## 2. 원자료 기반 핵심 지표
 - 국민연금 1인당 월평균 수령액: **${formatWon(m.nps_monthly)}**
@@ -176,7 +352,8 @@ function renderResults(res) {
   renderVerification(res.verification);
 
   const badge = document.getElementById("ai-badge");
-  badge.textContent = res.ai_status === "gemini" ? "Gemini AI 분석" : "계산 기반 요약 리포트";
+  const levelText = LEVEL_NAMES[p.explanation_level] || "중급";
+  badge.textContent = `${levelText} · ${res.ai_status === "gemini" ? "Gemini AI" : "요약 리포트"}`;
   document.getElementById("ai-report-body").textContent = res.ai_report;
 
   emptyState.classList.add("hidden");
@@ -185,8 +362,10 @@ function renderResults(res) {
 
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
+  if (isSubmitting) return;
   clearError();
 
+  const levelEl = document.querySelector('input[name="explanation_level"]:checked');
   const payload = {
     current_age: Number(document.getElementById("current_age").value),
     retirement_age: Number(document.getElementById("retirement_age").value),
@@ -194,6 +373,7 @@ form.addEventListener("submit", async (e) => {
     pension_type: document.getElementById("pension_type").value,
     target_monthly_living: Number(document.getElementById("target_monthly_living").value),
     salary_bracket: document.getElementById("salary_bracket").value,
+    explanation_level: levelEl ? levelEl.value : "intermediate",
     annual_return_rate: Number(document.getElementById("annual_return_rate").value),
     inflation_rate: Number(document.getElementById("inflation_rate").value),
     custom_monthly_add: Number(document.getElementById("custom_monthly_add").value || 0),
