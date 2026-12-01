@@ -14,6 +14,64 @@ const themeLabel = document.getElementById("theme-label");
 
 let latestResult = null;
 let isSubmitting = false;
+let selectedDepletionMonthlyAdd = 300000;
+
+const targetLivingInput = document.getElementById("target_monthly_living");
+const targetLivingDial = document.getElementById("target_living_dial");
+const chartLivingDial = document.getElementById("chart_living_dial");
+const dialValueDisplay = document.getElementById("dial-value-display");
+const chartDialValue = document.getElementById("chart-dial-value");
+
+function formatManWon(val) {
+  const man = Math.round(val / 10000);
+  return `${man.toLocaleString("ko-KR")}만 원`;
+}
+
+function formatAxisEok(val) {
+  if (Math.abs(val) < 10000) return "0만";
+  if (Math.abs(val) >= 100000000) return `${(val / 100000000).toFixed(1)}억`;
+  return `${Math.round(val / 10000).toLocaleString("ko-KR")}만`;
+}
+
+function syncLivingCostUI(rawVal, source) {
+  const num = Number(rawVal);
+  if (Number.isNaN(num)) return;
+
+  if (source !== "input") targetLivingInput.value = num;
+  const clamped = Math.min(10000000, Math.max(500000, num));
+  if (source !== "formDial") targetLivingDial.value = clamped;
+  if (source !== "chartDial") chartLivingDial.value = clamped;
+
+  dialValueDisplay.textContent = formatManWon(num);
+  chartDialValue.textContent = formatManWon(num);
+
+  document.querySelectorAll(".preset-btn").forEach((b) => {
+    b.classList.toggle("active", Number(b.dataset.target) === num);
+  });
+
+  // 이미 분석 결과가 있으면 고갈 시점 차트와 기준선 즉시 반영
+  if (latestResult && num >= 500000 && num <= 30000000) {
+    latestResult.inputs.target_monthly_living = num;
+    const m = latestResult.core_metrics;
+    const nps = m.nps_monthly;
+    const shortfall = Math.max(0, num - nps);
+    const covPct = Number(((nps / num) * 100).toFixed(1));
+    const totalShortfall = Math.round(shortfall * m.retire_months);
+    const futureShortfall = Math.round(shortfall * Math.pow(1 + latestResult.inputs.inflation_rate / 100, m.years_to_retire));
+
+    document.getElementById("m-nps-coverage").textContent = `${covPct}%`;
+    document.getElementById("m-monthly-shortfall").textContent = `매월 ${formatWon(shortfall)} 부족`;
+    document.getElementById("m-total-shortfall").textContent = formatWon(totalShortfall);
+    document.getElementById("m-future-shortfall").textContent = `물가반영 은퇴시점 월 부족분 ${formatWon(futureShortfall)}`;
+
+    renderChart(latestResult.scenarios, nps, num);
+    renderDepletionChart();
+  }
+}
+
+targetLivingDial.addEventListener("input", (e) => syncLivingCostUI(e.target.value, "formDial"));
+chartLivingDial.addEventListener("input", (e) => syncLivingCostUI(e.target.value, "chartDial"));
+targetLivingInput.addEventListener("input", (e) => syncLivingCostUI(e.target.value, "input"));
 
 const LEVEL_NAMES = {
   beginner: "초급 (초등학생 눈높이)",
@@ -61,9 +119,7 @@ document.addEventListener("keydown", (e) => {
 // 생활비 프리셋 버튼
 document.querySelectorAll(".preset-btn").forEach((btn) => {
   btn.addEventListener("click", () => {
-    document.querySelectorAll(".preset-btn").forEach((b) => b.classList.remove("active"));
-    btn.classList.add("active");
-    document.getElementById("target_monthly_living").value = btn.dataset.target;
+    syncLivingCostUI(btn.dataset.target, "preset");
   });
 });
 
@@ -266,6 +322,163 @@ function renderMarkdown(md) {
   return html.join("\n");
 }
 
+function computeDepletionCurve(currentAge, retirementAge, annualReturnPct, monthlyAdd, npsMonthly, targetLiving) {
+  const maxAge = 100;
+  const rAccM = (annualReturnPct / 100) / 12;
+  const rPayM = 0.025 / 12; // 은퇴 후 연 2.5% 안정 운용
+  const netWithdraw = Math.max(0, targetLiving - npsMonthly);
+
+  const points = [{ age: currentAge, balance: 0 }];
+  let balance = 0;
+  let depletionExactAge = null;
+
+  for (let age = currentAge; age < maxAge; age++) {
+    for (let m = 0; m < 12; m++) {
+      if (age < retirementAge) {
+        balance = balance * (1 + rAccM) + monthlyAdd;
+      } else {
+        const prevBalance = balance;
+        balance = balance * (1 + rPayM) - netWithdraw;
+        if (depletionExactAge === null && prevBalance > 0 && balance <= 0) {
+          depletionExactAge = age + (m + 1) / 12;
+        }
+      }
+    }
+    points.push({ age: age + 1, balance });
+  }
+
+  return { points, depletionExactAge };
+}
+
+function renderDepletionTabs() {
+  if (!latestResult) return;
+  const tabsWrap = document.getElementById("depletion-scenario-tabs");
+  tabsWrap.innerHTML = "";
+  const candidates = latestResult.scenarios.filter((s) => s.monthly_add > 0);
+  if (!candidates.some((s) => s.monthly_add === selectedDepletionMonthlyAdd) && candidates.length > 0) {
+    selectedDepletionMonthlyAdd = candidates[Math.min(1, candidates.length - 1)].monthly_add;
+  }
+
+  candidates.forEach((s) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `scenario-tab ${s.monthly_add === selectedDepletionMonthlyAdd ? "active" : ""}`;
+    btn.textContent = s.label;
+    btn.addEventListener("click", () => {
+      selectedDepletionMonthlyAdd = s.monthly_add;
+      renderDepletionTabs();
+      renderDepletionChart();
+    });
+    tabsWrap.appendChild(btn);
+  });
+}
+
+function renderDepletionChart() {
+  if (!latestResult) return;
+  const p = latestResult.inputs;
+  const npsMonthly = latestResult.core_metrics.nps_monthly;
+  const { points, depletionExactAge } = computeDepletionCurve(
+    p.current_age,
+    p.retirement_age,
+    p.annual_return_rate,
+    selectedDepletionMonthlyAdd,
+    npsMonthly,
+    p.target_monthly_living
+  );
+
+  const badge = document.getElementById("depletion-badge");
+  if (depletionExactAge !== null) {
+    const ageLabel = Math.round(depletionExactAge);
+    badge.textContent = `예상 고갈: ${ageLabel}세`;
+    badge.classList.remove("safe");
+  } else {
+    const endBal = points[points.length - 1].balance;
+    badge.textContent = `100세까지 유지 (잔액 ${formatAxisEok(endBal)})`;
+    badge.classList.add("safe");
+  }
+
+  const svg = document.getElementById("depletion-svg");
+  const W = 740;
+  const H = 280;
+  const padL = 62;
+  const padR = 26;
+  const padT = 26;
+  const padB = 38;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+
+  const balances = points.map((pt) => pt.balance);
+  const maxBal = Math.max(10_000_000, ...balances) * 1.08;
+  const minBal = Math.min(0, ...balances);
+  // 음수 영역이 너무 크지 않게 바닥 제한
+  const clampedMinBal = Math.max(minBal, -maxBal * 0.25);
+
+  const xMin = points[0].age;
+  const xMax = points[points.length - 1].age;
+  const xPos = (age) => padL + ((age - xMin) / (xMax - xMin)) * plotW;
+  const yPos = (bal) => {
+    const clamped = Math.max(clampedMinBal, bal);
+    return padT + ((maxBal - clamped) / (maxBal - clampedMinBal)) * plotH;
+  };
+
+  const zeroY = yPos(0);
+
+  // Y축 눈금 (0, maxBal의 25%, 50%, 75%, 100%)
+  const yTicks = [0, maxBal * 0.25, maxBal * 0.5, maxBal * 0.75, maxBal];
+  const gridLines = yTicks
+    .map((val) => {
+      const y = yPos(val).toFixed(1);
+      return `
+        <line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#2b3a55" stroke-dasharray="4 4" stroke-width="1" />
+        <text x="${padL - 10}" y="${Number(y) + 4}" fill="#94a3b8" font-size="11" text-anchor="end">${formatAxisEok(val)}</text>
+      `;
+    })
+    .join("");
+
+  // X축 눈금 (10년 단위)
+  const xTicks = [];
+  for (let a = Math.ceil(xMin / 10) * 10; a <= xMax; a += 10) {
+    if (a - xMin >= 3) xTicks.push(a);
+  }
+  const xLabels = [xMin, ...xTicks]
+    .map((a) => {
+      const x = xPos(a).toFixed(1);
+      return `<text x="${x}" y="${H - 12}" fill="#94a3b8" font-size="11" text-anchor="middle">${a}세</text>`;
+    })
+    .join("");
+
+  // 라인 & 면적 패스
+  const linePts = points.map((pt) => `${xPos(pt.age).toFixed(1)},${yPos(pt.balance).toFixed(1)}`);
+  const linePath = `M ${linePts.join(" L ")}`;
+  const areaPath = `${linePath} L ${xPos(xMax).toFixed(1)},${zeroY.toFixed(1)} L ${xPos(xMin).toFixed(1)},${zeroY.toFixed(1)} Z`;
+
+  // 고갈 시점 마커
+  let depletionMarker = "";
+  if (depletionExactAge !== null && depletionExactAge <= xMax) {
+    const dx = xPos(depletionExactAge);
+    const labelX = Math.min(W - padR - 45, Math.max(padL + 45, dx));
+    depletionMarker = `
+      <circle cx="${dx.toFixed(1)}" cy="${zeroY.toFixed(1)}" r="6" fill="#ef4444" stroke="#ffffff" stroke-width="2" />
+      <text x="${labelX.toFixed(1)}" y="${(zeroY - 13).toFixed(1)}" fill="#f87171" font-size="12" font-weight="700" text-anchor="middle">고갈 (${Math.round(depletionExactAge)}세)</text>
+    `;
+  }
+
+  svg.innerHTML = `
+    <defs>
+      <linearGradient id="depletionGrad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#6366f1" stop-opacity="0.45" />
+        <stop offset="100%" stop-color="#6366f1" stop-opacity="0.06" />
+      </linearGradient>
+    </defs>
+    ${gridLines}
+    <line x1="${padL}" y1="${zeroY.toFixed(1)}" x2="${W - padR}" y2="${zeroY.toFixed(1)}" stroke="#475569" stroke-width="1.2" />
+    <path d="${areaPath}" fill="url(#depletionGrad)" />
+    <path d="${linePath}" fill="none" stroke="#6d78ff" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
+    ${depletionMarker}
+    ${xLabels}
+  `;
+}
+
 function renderResults(res) {
   latestResult = res;
   const m = res.core_metrics;
@@ -284,6 +497,8 @@ function renderResults(res) {
   document.getElementById("m-future-shortfall").textContent = `물가반영 은퇴시점 월 부족분 ${formatWon(m.future_monthly_shortfall)}`;
 
   renderChart(res.scenarios, m.nps_monthly, p.target_monthly_living);
+  renderDepletionTabs();
+  renderDepletionChart();
   renderTable(res.scenarios);
   renderVerification(res.verification);
 
