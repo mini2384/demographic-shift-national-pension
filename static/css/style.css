@@ -2183,6 +2183,76 @@ th {
   color: var(--muted);
 }
 
+/* 계산 근거 토글 버튼 & 상세 정보칸 */
+.pillar-top-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+
+.formula-toggle-btn {
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+  color: var(--muted);
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.15s, color 0.15s, background 0.15s;
+}
+
+.formula-toggle-btn:hover,
+.formula-toggle-btn.open {
+  border-color: var(--primary);
+  color: var(--primary);
+  background: var(--surface);
+}
+
+.formula-detail-box {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  font-size: 0.78rem;
+  color: var(--text);
+  line-height: 1.5;
+}
+
+.formula-detail-box p {
+  margin: 0 0 5px;
+}
+
+.formula-detail-box p:last-child {
+  margin-bottom: 0;
+}
+
+.formula-detail-box code {
+  display: block;
+  margin: 4px 0 6px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-family: inherit;
+  font-weight: 700;
+  color: var(--primary);
+  word-break: keep-all;
+}
+
+.guide-formula-wrap {
+  margin-top: -6px;
+  margin-bottom: 14px;
+}
+
+.guide-ftoggle {
+  padding: 5px 12px;
+  font-size: 0.78rem;
+}
+
 #timeline-svg {
   width: 100%;
   height: auto;

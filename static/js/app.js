@@ -144,6 +144,21 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
+// ⓘ 계산 근거 토글 버튼 (3대 연금 카드 + 3번 가이드)
+document.addEventListener("click", (e) => {
+  const btn = e.target.closest(".formula-toggle-btn");
+  if (!btn) return;
+  const targetId = btn.dataset.ftarget;
+  const panel = document.getElementById(targetId);
+  if (!panel) return;
+  const willOpen = panel.classList.contains("hidden");
+  panel.classList.toggle("hidden", !willOpen);
+  btn.classList.toggle("open", willOpen);
+  btn.setAttribute("aria-expanded", willOpen ? "true" : "false");
+  const baseText = btn.textContent.replace(/[▾▴]/g, "").trim();
+  btn.textContent = `${baseText} ${willOpen ? "▴" : "▾"}`;
+});
+
 // ---------------------------------------------------------------------------
 // 2-1. 연령·상황별 빠른 프리셋 (1번 위)
 // ---------------------------------------------------------------------------
@@ -766,32 +781,66 @@ function updateLiveCompareAndCharts() {
     gapDescEl.textContent = `은퇴 직후(${retireAge}세)부터 국민연금 + 개인연금 동시 수령 (기대여명 ${m.life_expectancy_years}년)`;
   }
 
-  // 3대 연금 카드: 평균 소득월액(B값)·2026년 A값 기반 계산식 표시
+  // 3대 연금 카드: 평소엔 깔끔한 숫자 + 1줄 요약, 토글 열면 출처·계산식·쉬운 풀이 표시
   const npsF = getNpsFormulaParams();
   const modeStr = npsF.modeFactor !== 1 ? ` × ${npsF.modeFactor}` : "";
+  const modeKorean = npsF.mode === "early" ? "조기수령(-30%)" : npsF.mode === "deferred" ? "연기수령(+36%)" : "정상수령";
+
   document.getElementById("pillar-nps-val").textContent = formatManWon(npsDisplay);
-  if (valueMode === "real") {
-    document.getElementById("pillar-nps-sub").textContent =
-      `0.43 × (A ${formatManWon(NPS_A_VALUE_2026)} + B ${formatManWon(npsF.bVal)}) ÷ 2 × (${npsF.years}년/40년)${modeStr} = ${formatWon(npsReal)}`;
-  } else {
-    document.getElementById("pillar-nps-sub").textContent =
-      `${formatWon(npsReal)} × (1+${p.inflation_rate}%)^${m.years_to_retire}년 = ${formatWon(npsNom)}`;
+  document.getElementById("pillar-nps-sub").textContent = valueMode === "real"
+    ? `${npsStartAge}세 개시 · ${modeKorean}`
+    : `${npsStartAge}세 개시 · 물가 ${p.inflation_rate}% 연동`;
+
+  const npsDetail = document.getElementById("pillar-nps-detail");
+  if (npsDetail) {
+    const baseEq = `0.43 × (A ${formatManWon(NPS_A_VALUE_2026)} + B ${formatManWon(npsF.bVal)}) ÷ 2 × (${npsF.years}년 ÷ 40년)${modeStr} = ${formatWon(npsReal)}`;
+    npsDetail.innerHTML = `
+      <p><b>출처:</b> 국민연금법 기본연금액 산식 (2026년 전체 평균 A값 309만 원 + 내 소득 B값)</p>
+      <code>${valueMode === "real" ? baseEq : `${formatWon(npsReal)} × (1+${p.inflation_rate}%)^${m.years_to_retire}년 = ${formatWon(npsNom)}`}</code>
+      <p>전체 가입자 평균과 내 평균 월급의 중간값에 가입기간(40년 기준)을 곱해 계산했어요.</p>
+    `;
   }
 
   const irpNestDisp = valueMode === "real" ? customSc.irp_nest_real : customSc.irp_nest_nom;
   document.getElementById("pillar-irp-val").textContent = formatManWon(irpMonthly);
   document.getElementById("pillar-irp-sub").textContent = extraCfg.irpMode === "lumpsum"
     ? "일시금 수령 선택"
-    : (irpMonthly > 0
-      ? `${formatManWon(extraCfg.irpBalance)} × 연 ${extraCfg.irpRate}% 복리(${m.years_to_retire}년) = ${formatManWon(irpNestDisp)} → ${extraCfg.irpYears}년 분할(세후 94.5%)`
-      : "적립금 0원 (퇴직연금 탭에서 입력)");
+    : (irpMonthly > 0 ? `${extraCfg.irpYears}년 분할 수령` : "적립금 0원 (퇴직연금 탭 입력)");
+
+  const irpDetail = document.getElementById("pillar-irp-detail");
+  if (irpDetail) {
+    if (extraCfg.irpMode === "lumpsum") {
+      irpDetail.innerHTML = `<p><b>출처:</b> 퇴직연금 탭 설정</p><p>일시금 수령을 선택해 매달 받는 연금액은 0원으로 계산됩니다.</p>`;
+    } else if (irpMonthly > 0) {
+      irpDetail.innerHTML = `
+        <p><b>출처:</b> 입력한 IRP 적립금 월복리 적립 + 연 2.5% 안정 운용 균등 인출(연금소득세 5.5% 차감)</p>
+        <code>${formatManWon(extraCfg.irpBalance)} × 연 ${extraCfg.irpRate}% 복리(${m.years_to_retire}년) = ${formatManWon(irpNestDisp)} → ${extraCfg.irpYears}년 분할 × 94.5% = ${formatManWon(irpMonthly)}/월</code>
+        <p>은퇴 시점까지 불어난 돈을 수령기간 동안 매달 나누어 받고 세금(5.5%)을 뺀 금액이에요.</p>
+      `;
+    } else {
+      irpDetail.innerHTML = `<p><b>안내:</b> 퇴직연금 탭에서 현재 적립금(DB+DC+IRP)을 입력하면 자동 계산됩니다.</p>`;
+    }
+  }
 
   const privInitTotal = extraCfg.privBalance + extraCfg.insBalance;
   const privNestDisp = valueMode === "real" ? customSc.priv_nest_real : customSc.priv_nest_nom;
   document.getElementById("pillar-priv-val").textContent = formatManWon(pensionSavingsMonthly);
   document.getElementById("pillar-priv-sub").textContent = pensionSavingsMonthly > 0
-    ? `원금 ${formatManWon(privInitTotal)} + 월 ${formatManWon(sliderVal)}×${m.years_to_retire * 12}개월(연 ${p.annual_return_rate}% 복리) = ${formatManWon(privNestDisp)} → ${extraCfg.privYears}년 분할(세후 94.5%)`
-    : "미사용 (개인연금 탭에서 입력)";
+    ? `${extraCfg.privYears}년 분할 수령`
+    : "미사용 (개인연금 탭 입력)";
+
+  const privDetail = document.getElementById("pillar-priv-detail");
+  if (privDetail) {
+    if (pensionSavingsMonthly > 0) {
+      privDetail.innerHTML = `
+        <p><b>출처:</b> 개인연금 탭 적립금·납입액 월복리 + 연 2.5% 안정 운용 인출(연금소득세 5.5% 차감)</p>
+        <code>(원금 ${formatManWon(privInitTotal)} + 월 ${formatManWon(sliderVal)}×${m.years_to_retire * 12}개월, 연 ${p.annual_return_rate}%) = ${formatManWon(privNestDisp)} → ${extraCfg.privYears}년 분할 × 94.5% = ${formatManWon(pensionSavingsMonthly)}/월</code>
+        <p>기존 적립금과 매달 넣는 돈이 복리로 불어난 뒤, 은퇴 후 매달 세후로 받는 금액이에요.</p>
+      `;
+    } else {
+      privDetail.innerHTML = `<p><b>안내:</b> 개인연금 탭에서 적립금이나 월 추가 납입액을 입력하면 자동 계산됩니다.</p>`;
+    }
+  }
 
   const npsOnlyRaw = latestResult.scenarios.find((s) => s.monthly_add === 0) || calcClientScenario(0);
   const npsOnlySc = { ...npsOnlyRaw, label: "국민연금 단독", isCustom: false };
@@ -1002,14 +1051,7 @@ function renderPensionGuide() {
   const { existingMonthly, netShortfall, requiredMonthly } = calcRequiredMonthlyRealistic();
 
   document.getElementById("guide-shortfall-val").textContent = shortfall > 0 ? `월 ${formatManWon(shortfall)} 부족` : "0원 (부족 없음)";
-  document.getElementById("guide-shortfall-formula").textContent = existingMonthly > 0
-    ? `${formatManWon(p.target_monthly_living)} - 국민 ${formatManWon(m.nps_monthly)} = ${formatManWon(shortfall)} (기존 적립금 ${formatManWon(existingMonthly)} 충당 → 순 부족 ${formatManWon(netShortfall)})`
-    : `${formatManWon(p.target_monthly_living)} - ${formatManWon(m.nps_monthly)} = ${formatManWon(shortfall)}`;
-
   document.getElementById("guide-required-val").textContent = requiredMonthly > 0 ? `월 ${formatManWon(requiredMonthly)} 더 저축` : "추가 저축 불필요";
-  document.getElementById("guide-required-formula").textContent = requiredMonthly > 0
-    ? `순 부족분 ${formatManWon(netShortfall)} 기준 · ${extra.privYears}년 수령 · ${m.years_to_retire}년 적립(${p.annual_return_rate}%) 반영`
-    : (shortfall > 0 ? "국민연금 + 기존 적립금만으로 목표 생활비 100% 충족" : "국민연금만으로 목표 생활비 충족");
 
   const rate = p.annual_return_rate;
   let recKey = "irp";
@@ -1022,7 +1064,16 @@ function renderPensionGuide() {
     recName = "연금저축보험";
   }
   document.getElementById("guide-best-type").textContent = recName;
-  document.getElementById("guide-best-formula").textContent = `설정 수익률 연 ${rate}% 기준 매칭`;
+
+  const guidePanel = document.getElementById("guide-formula-panel");
+  if (guidePanel) {
+    guidePanel.innerHTML = `
+      <p><b>① 은퇴 후 매월 부족한 생활비 출처:</b> 기본정보의 희망 월 생활비 - 국민연금(2026년 A값+B값 산식)</p>
+      <code>${formatManWon(p.target_monthly_living)} - 국민연금 ${formatManWon(m.nps_monthly)} = 월 ${formatManWon(shortfall)} 부족${existingMonthly > 0 ? ` (기존 IRP·개인연금 적립금 충당 ${formatManWon(existingMonthly)} 제외 시 순 부족 ${formatManWon(netShortfall)})` : ""}</code>
+      <p><b>② 목표 100% 채우기 위한 추가 저축액 계산 원리:</b> 순 부족분(${formatManWon(netShortfall)})을 은퇴 후 ${extra.privYears}년 동안 세후(94.5%)로 받기 위해 필요한 목돈을, 남은 ${m.years_to_retire}년 동안 연 ${p.annual_return_rate}% 복리(물가 ${p.inflation_rate}% 반영)로 역산한 금액입니다.</p>
+      <code>${requiredMonthly > 0 ? `순 부족 월 ${formatManWon(netShortfall)} ÷ 94.5% (${extra.privYears}년 인출) → ${m.years_to_retire}년 적립(연 ${p.annual_return_rate}%) 역산 = 월 ${formatManWon(requiredMonthly)} 더 저축` : "국민연금 + 기존 보유 적립금만으로 목표 생활비 100%를 충족합니다."}</code>
+    `;
+  }
 
   document.querySelectorAll(".ptype-card").forEach((card) => {
     const isRec = card.dataset.ptype === recKey;

@@ -444,19 +444,31 @@
 
           <div class="pillar-cards-grid">
             <article class="pillar-card pillar-nps">
-              <span class="pillar-name">국민연금</span>
+              <div class="pillar-top-row">
+                <span class="pillar-name">국민연금</span>
+                <button type="button" class="formula-toggle-btn" data-ftarget="pillar-nps-detail" aria-expanded="false">ⓘ 계산 근거 ▾</button>
+              </div>
               <strong id="pillar-nps-val" class="pillar-val">-</strong>
               <small id="pillar-nps-sub" class="pillar-sub">65세 개시</small>
+              <div id="pillar-nps-detail" class="formula-detail-box hidden"></div>
             </article>
             <article class="pillar-card pillar-irp">
-              <span class="pillar-name">퇴직연금 (IRP)</span>
+              <div class="pillar-top-row">
+                <span class="pillar-name">퇴직연금 (IRP)</span>
+                <button type="button" class="formula-toggle-btn" data-ftarget="pillar-irp-detail" aria-expanded="false">ⓘ 계산 근거 ▾</button>
+              </div>
               <strong id="pillar-irp-val" class="pillar-val">-</strong>
               <small id="pillar-irp-sub" class="pillar-sub">-</small>
+              <div id="pillar-irp-detail" class="formula-detail-box hidden"></div>
             </article>
             <article class="pillar-card pillar-private">
-              <span class="pillar-name">개인연금 (연금저축)</span>
+              <div class="pillar-top-row">
+                <span class="pillar-name">개인연금 (연금저축)</span>
+                <button type="button" class="formula-toggle-btn" data-ftarget="pillar-priv-detail" aria-expanded="false">ⓘ 계산 근거 ▾</button>
+              </div>
               <strong id="pillar-priv-val" class="pillar-val">-</strong>
               <small id="pillar-priv-sub" class="pillar-sub">-</small>
+              <div id="pillar-priv-detail" class="formula-detail-box hidden"></div>
             </article>
           </div>
         </section>
@@ -499,19 +511,23 @@
             <div class="sh-item">
               <span>은퇴 후 매월 부족한 생활비</span>
               <strong id="guide-shortfall-val" class="sh-num warn">-</strong>
-              <small id="guide-shortfall-formula" class="formula-sub">-</small>
             </div>
             <div class="sh-arrow">→</div>
             <div class="sh-item">
               <span>목표 100% 채우려면 지금부터</span>
               <strong id="guide-required-val" class="sh-num primary">-</strong>
-              <small id="guide-required-formula" class="formula-sub">-</small>
             </div>
             <div class="sh-item">
               <span>현재 설정 수익률 기준 추천</span>
               <strong id="guide-best-type" class="sh-num accent">-</strong>
-              <small id="guide-best-formula" class="formula-sub">-</small>
             </div>
+          </div>
+
+          <div class="guide-formula-wrap">
+            <button type="button" id="guide-formula-toggle" class="formula-toggle-btn guide-ftoggle" data-ftarget="guide-formula-panel" aria-expanded="false">
+              ⓘ 부족분 · 저축액 계산 근거 및 출처 보기 ▾
+            </button>
+            <div id="guide-formula-panel" class="formula-detail-box hidden"></div>
           </div>
 
           <div class="pension-type-cards">
