@@ -189,10 +189,33 @@ function bindDialPair(dialId, inputId, badgeId, formatter, onAfterSync) {
   });
 }
 
+function handleAnnualReturnChange(rate) {
+  document.querySelectorAll(".rate-preset-btn").forEach((b) => {
+    b.classList.toggle("active", Number(b.dataset.rate) === rate);
+  });
+  if (latestResult && !Number.isNaN(rate) && rate >= 0 && rate <= 30) {
+    latestResult.inputs.annual_return_rate = rate;
+    updateLiveCompareAndCharts();
+  }
+}
+
+function handleInflationChange(inf) {
+  if (latestResult && !Number.isNaN(inf) && inf >= 0 && inf <= 10) {
+    latestResult.inputs.inflation_rate = inf;
+    const m = latestResult.core_metrics;
+    const infFactor = Math.pow(1 + inf / 100, m.years_to_retire);
+    m.future_nps_monthly = Math.round(m.nps_monthly * infFactor);
+    m.future_target_living = Math.round(latestResult.inputs.target_monthly_living * infFactor);
+    m.future_monthly_shortfall = Math.round(m.monthly_shortfall * infFactor);
+    document.getElementById("m-future-shortfall").textContent = `물가반영 은퇴시점 월 부족분 ${formatWon(m.future_monthly_shortfall)}`;
+    updateLiveCompareAndCharts();
+  }
+}
+
 bindDialPair("current_age_dial", "current_age", "current-age-badge", (v) => `${v}세`);
 bindDialPair("retirement_age_dial", "retirement_age", "retirement-age-badge", (v) => `${v}세`);
-bindDialPair("inflation_rate_dial", "inflation_rate", "inflation-badge", (v) => `${Number(v).toFixed(1)}%`);
-bindDialPair("annual_return_dial", "annual_return_rate", "return-rate-badge", (v) => `${Number(v).toFixed(1)}%`);
+bindDialPair("inflation_rate_dial", "inflation_rate", "inflation-badge", (v) => `${Number(v).toFixed(1)}%`, handleInflationChange);
+bindDialPair("annual_return_dial", "annual_return_rate", "return-rate-badge", (v) => `${Number(v).toFixed(1)}%`, handleAnnualReturnChange);
 bindDialPair("custom_monthly_dial", "custom_monthly_add", "custom-add-badge", (v) => `${Math.round(v / 10000).toLocaleString("ko-KR")}만 원`);
 
 const npsMonthsSlider = document.getElementById("nps_months_slider");
@@ -263,7 +286,6 @@ if (resetFormBtn) {
 
 // 수익률 프리셋 버튼
 const annualReturnInput = document.getElementById("annual_return_rate");
-const inflationInput = document.getElementById("inflation_rate");
 
 document.querySelectorAll(".rate-preset-btn").forEach((btn) => {
   btn.addEventListener("click", () => {
@@ -272,33 +294,8 @@ document.querySelectorAll(".rate-preset-btn").forEach((btn) => {
     annualReturnInput.value = btn.dataset.rate;
     document.getElementById("annual_return_dial").value = btn.dataset.rate;
     document.getElementById("return-rate-badge").textContent = `${Number(btn.dataset.rate).toFixed(1)}%`;
-    annualReturnInput.dispatchEvent(new Event("input"));
+    handleAnnualReturnChange(Number(btn.dataset.rate));
   });
-});
-
-annualReturnInput.addEventListener("input", () => {
-  const rate = Number(annualReturnInput.value);
-  document.querySelectorAll(".rate-preset-btn").forEach((b) => {
-    b.classList.toggle("active", Number(b.dataset.rate) === rate);
-  });
-  if (latestResult && !Number.isNaN(rate) && rate >= 0 && rate <= 30) {
-    latestResult.inputs.annual_return_rate = rate;
-    updateLiveCompareAndCharts();
-  }
-});
-
-inflationInput.addEventListener("input", () => {
-  const inf = Number(inflationInput.value);
-  if (latestResult && !Number.isNaN(inf) && inf >= 0 && inf <= 10) {
-    latestResult.inputs.inflation_rate = inf;
-    const m = latestResult.core_metrics;
-    const infFactor = Math.pow(1 + inf / 100, m.years_to_retire);
-    m.future_nps_monthly = Math.round(m.nps_monthly * infFactor);
-    m.future_target_living = Math.round(latestResult.inputs.target_monthly_living * infFactor);
-    m.future_monthly_shortfall = Math.round(m.monthly_shortfall * infFactor);
-    document.getElementById("m-future-shortfall").textContent = `물가반영 은퇴시점 월 부족분 ${formatWon(m.future_monthly_shortfall)}`;
-    updateLiveCompareAndCharts();
-  }
 });
 
 // 생활비 프리셋 버튼
@@ -437,10 +434,10 @@ function updateLiveCompareAndCharts() {
   const npsDisplay = valueMode === "real" ? npsReal : npsNom;
   const targetDisplay = valueMode === "real" ? p.target_monthly_living : Math.round(p.target_monthly_living * infFactor);
 
-  // 상단 국민연금 카드도 가치 기준에 맞춰 물가연동 표시
+  // 상단 국민연금 카드도 가치 기준에 맞춰 물가연동 표시 (실질 모드에서도 물가연동 명목액 병기)
   document.getElementById("m-nps-monthly").textContent = formatWon(npsDisplay);
   document.getElementById("m-nps-type").textContent = valueMode === "real"
-    ? `${p.pension_type} (${latestResult.verification.nps_latest_period} 기준)`
+    ? `${p.pension_type} · 물가 ${p.inflation_rate}% 연동 시 은퇴시점 ${formatManWon(npsNom)}`
     : `${p.pension_type} (물가 연 ${p.inflation_rate}% 연동 은퇴시점 명목액)`;
 
   const sliderVal = Number(monthlyAddSlider.value);
@@ -493,7 +490,9 @@ function updateLiveCompareAndCharts() {
   const retireYearsRounded = Math.round(m.life_expectancy_years);
 
   document.getElementById("pillar-nps-val").textContent = formatManWon(npsDisplay);
-  document.getElementById("pillar-nps-sub").textContent = `${npsStartAge}세 개시`;
+  document.getElementById("pillar-nps-sub").textContent = valueMode === "real"
+    ? `${npsStartAge}세 개시 (물가 ${p.inflation_rate}% 연동 시 ${formatManWon(npsNom)})`
+    : `${npsStartAge}세 개시 (물가 ${p.inflation_rate}% 연동 명목액)`;
   document.getElementById("pillar-irp-val").textContent = formatManWon(irpMonthly);
   document.getElementById("pillar-irp-sub").textContent = irpMonthly > 0 ? `${retireYearsRounded}년 분할 (IRP 비중 1/3)` : "미사용";
   document.getElementById("pillar-priv-val").textContent = formatManWon(pensionSavingsMonthly);
