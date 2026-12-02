@@ -125,24 +125,6 @@
               <button type="button" class="preset-btn" data-target="3500000">350만 원</button>
             </div>
           </div>
-
-          <div class="form-group">
-            <label>리포트 설명 수준 선택</label>
-            <div class="level-selector" role="radiogroup" aria-label="설명 수준">
-              <label class="level-option">
-                <input type="radio" name="explanation_level" value="beginner" />
-                <span>초급<small>초등학생</small></span>
-              </label>
-              <label class="level-option">
-                <input type="radio" name="explanation_level" value="intermediate" checked />
-                <span>중급<small>고등학생</small></span>
-              </label>
-              <label class="level-option">
-                <input type="radio" name="explanation_level" value="advanced" />
-                <span>고급<small>성인·전문가</small></span>
-              </label>
-            </div>
-          </div>
         </div>
 
         <!-- TAB 2: 국민연금 -->
@@ -514,16 +496,81 @@
           </p>
         </section>
 
-        <!-- AI 해석 리포트 -->
-        <section class="card">
+        <!-- 5. 부족분 맞춤 개인연금 선택 가이드 (간단명료·고시인성) -->
+        <section class="card guide-card-section">
           <div class="section-header">
-            <h2>5. 맞춤형 해석 리포트 <span id="ai-badge" class="ai-badge"></span></h2>
+            <h2>5. 부족분 해결을 위한 개인연금 선택 가이드</h2>
             <div class="action-buttons">
               <button type="button" id="copy-btn" class="btn-secondary">결과 복사</button>
               <button type="button" id="download-btn" class="btn-secondary">Markdown 다운로드</button>
             </div>
           </div>
-          <div id="ai-report-body" class="ai-report"></div>
+
+          <div class="shortfall-highlight-bar">
+            <div class="sh-item">
+              <span>매월 부족한 생활비</span>
+              <strong id="guide-shortfall-val" class="sh-num warn">-</strong>
+            </div>
+            <div class="sh-arrow">→</div>
+            <div class="sh-item">
+              <span>목표 100% 채우려면</span>
+              <strong id="guide-required-val" class="sh-num primary">-</strong>
+            </div>
+            <div class="sh-item">
+              <span>현재 설정 수익률 기준 추천</span>
+              <strong id="guide-best-type" class="sh-num accent">-</strong>
+            </div>
+          </div>
+
+          <div class="pension-type-cards">
+            <article class="ptype-card" data-ptype="fund">
+              <div class="ptype-top">
+                <span class="ptype-title">연금저축펀드</span>
+                <span class="ptype-badge">공격·중립형</span>
+              </div>
+              <div class="ptype-big-stat">연 <strong>6~8%</strong> <small>장기 기대수익</small></div>
+              <ul class="ptype-points">
+                <li><b>유인효과</b> ETF·펀드 직접 투자, 자유 납입</li>
+                <li><b>기대효과</b> 높은 복리 성장 · 물가상승 방어</li>
+              </ul>
+            </article>
+
+            <article class="ptype-card" data-ptype="irp">
+              <div class="ptype-top">
+                <span class="ptype-title">IRP (개인형 퇴직연금)</span>
+                <span class="ptype-badge">균형·직장인</span>
+              </div>
+              <div class="ptype-big-stat">연 <strong>4~6%</strong> <small>위험자산 70% 한도</small></div>
+              <ul class="ptype-points">
+                <li><b>유인효과</b> 디폴트옵션 자동 운용 · 퇴직금 합산</li>
+                <li><b>기대효과</b> 안전자산 30%로 변동성 완화</li>
+              </ul>
+            </article>
+
+            <article class="ptype-card" data-ptype="insurance_saving">
+              <div class="ptype-top">
+                <span class="ptype-title">연금저축보험</span>
+                <span class="ptype-badge">안정형</span>
+              </div>
+              <div class="ptype-big-stat">연 <strong>2~3%</strong> <small>공시이율 + 최저보증</small></div>
+              <ul class="ptype-points">
+                <li><b>유인효과</b> 원금 안정 추구 · 자동 적립</li>
+                <li><b>기대효과</b> 손실 걱정 없는 예측 가능한 수령</li>
+              </ul>
+            </article>
+
+            <article class="ptype-card" data-ptype="insurance_life">
+              <div class="ptype-top">
+                <span class="ptype-title">일반 연금보험</span>
+                <span class="ptype-badge">종신 수령</span>
+              </div>
+              <div class="ptype-big-stat"><strong>평생</strong> <small>사망 시까지 수령</small></div>
+              <ul class="ptype-points">
+                <li><b>유인효과</b> 10년 이상 유지 시 이자 비과세</li>
+                <li><b>기대효과</b> 장수 리스크 대비 · 평생 현금흐름</li>
+              </ul>
+            </article>
+          </div>
         </section>
 
         <!-- 원자료 검증 영역 -->

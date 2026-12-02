@@ -602,9 +602,6 @@ def analyze():
             sim_result["core_metrics"]["life_expectancy_years"],
         )
 
-        report_md, ai_status = generate_ai_report(sim_result)
-        sim_result["ai_report"] = report_md
-        sim_result["ai_status"] = ai_status
         sim_result["ok"] = True
         return jsonify(sim_result), 200
     except Exception as exc:

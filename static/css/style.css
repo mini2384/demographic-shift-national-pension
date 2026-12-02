@@ -1617,3 +1617,152 @@ th {
   padding: 12px 10px;
   font-size: 0.9rem;
 }
+
+/* 5. 부족분 맞춤 개인연금 선택 가이드 (고시인성) */
+.shortfall-highlight-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 18px;
+  border-radius: 12px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  margin-bottom: 16px;
+}
+
+.sh-item {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.sh-item span {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.sh-num {
+  font-size: 1.55rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.sh-num.warn {
+  color: var(--warning);
+}
+
+.sh-num.primary {
+  color: var(--primary);
+}
+
+.sh-num.accent {
+  color: var(--accent);
+}
+
+.sh-arrow {
+  font-size: 1.4rem;
+  font-weight: 800;
+  color: var(--muted);
+}
+
+@media (max-width: 640px) {
+  .sh-arrow {
+    display: none;
+  }
+}
+
+.pension-type-cards {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}
+
+@media (max-width: 640px) {
+  .pension-type-cards {
+    grid-template-columns: 1fr;
+  }
+}
+
+.ptype-card {
+  background: var(--surface-alt);
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  padding: 16px;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.ptype-card.recommended {
+  border-color: var(--primary);
+  background: var(--surface);
+  box-shadow: 0 4px 14px rgba(26, 75, 140, 0.14);
+}
+
+.ptype-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.ptype-title {
+  font-size: 1.02rem;
+  font-weight: 800;
+  color: var(--text);
+}
+
+.ptype-badge {
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--border);
+  color: var(--text);
+}
+
+.ptype-card.recommended .ptype-badge {
+  background: var(--primary);
+  color: #ffffff;
+}
+
+.ptype-big-stat {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--primary);
+  margin-bottom: 10px;
+}
+
+.ptype-big-stat strong {
+  font-size: 1.55rem;
+  font-weight: 900;
+}
+
+.ptype-big-stat small {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--muted);
+  margin-left: 4px;
+}
+
+.ptype-points {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.84rem;
+  color: var(--text);
+}
+
+.ptype-points li + li {
+  margin-top: 5px;
+}
+
+.ptype-points b {
+  display: inline-block;
+  min-width: 54px;
+  color: var(--accent);
+  font-weight: 800;
+}

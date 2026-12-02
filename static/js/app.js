@@ -324,7 +324,6 @@ function clearError() {
 
 const APP_USAGE_TIPS = [
   "🌙 우측 상단의 다크 모드를 이용해 눈의 피로를 줄여 보세요!",
-  "🎓 초급·중급·고급 중 자신의 눈높이에 맞는 설명 수준을 고를 수 있습니다.",
   "🎚️ 각 숫자 입력칸 위의 다이얼을 움직이면 손쉽게 값을 조절할 수 있습니다.",
   "💡 실질가치·명목가치 전환 버튼으로 물가상승이 반영된 오늘의 구매력을 확인해 보세요.",
   "🔗 상단 바로가기(Alt+1, Alt+2)로 국민연금공단·통계청 원자료를 바로 열 수 있습니다.",
@@ -514,6 +513,40 @@ function updateLiveCompareAndCharts() {
 
   renderChart([customSc, ...liveBenchmarks], npsDisplay, targetDisplay);
   renderDepletionChart();
+  renderPensionGuide();
+}
+
+function renderPensionGuide() {
+  if (!latestResult) return;
+  const p = latestResult.inputs;
+  const m = latestResult.core_metrics;
+  const shortfall = Math.max(0, p.target_monthly_living - m.nps_monthly);
+  const req100 = m.required_monthly_for_100pct || 0;
+
+  document.getElementById("guide-shortfall-val").textContent = shortfall > 0 ? `월 ${formatManWon(shortfall)}` : "0원 (충족)";
+  document.getElementById("guide-required-val").textContent = req100 > 0 ? `월 ${formatManWon(req100)}` : "추가 납입 불필요";
+
+  const rate = p.annual_return_rate;
+  let recKey = "irp";
+  let recName = "IRP (개인형 퇴직연금)";
+  if (rate >= 6.0) {
+    recKey = "fund";
+    recName = "연금저축펀드";
+  } else if (rate < 3.5) {
+    recKey = "insurance_saving";
+    recName = "연금저축보험";
+  }
+  document.getElementById("guide-best-type").textContent = recName;
+
+  document.querySelectorAll(".ptype-card").forEach((card) => {
+    const isRec = card.dataset.ptype === recKey;
+    card.classList.toggle("recommended", isRec);
+    const badge = card.querySelector(".ptype-badge");
+    if (badge) {
+      if (!badge.dataset.orig) badge.dataset.orig = badge.textContent;
+      badge.textContent = isRec ? `★ 추천 (${badge.dataset.orig})` : badge.dataset.orig;
+    }
+  });
 }
 
 function renderChart(scenarios, npsMonthly, targetLiving) {
@@ -586,11 +619,11 @@ function buildMarkdownReport(res) {
   const rows = res.scenarios
     .map(
       (s) =>
-        `| ${s.label} | ${formatWon(s.estimated_nest_egg)} | ${formatWon(s.private_monthly_fixed)} | ${formatWon(s.total_monthly_cashflow)} (${s.coverage_pct}%) | ${formatWon(s.annual_tax_refund)} |`
+        `| ${s.label} | ${formatWon(s.real_nest_egg)} | ${formatWon(s.real_private_monthly)} | ${formatWon(s.real_total_cashflow)} (${s.real_coverage_pct}%) |`
     )
     .join("\n");
 
-  return `# 청년 노후 연금 비교 시뮬레이션 리포트
+  return `# 청년 노후 연금 비교 시뮬레이션 결과
 
 ## 1. 입력 조건
 - 현재 나이: 만 ${p.current_age}세 / 은퇴 희망 나이: 만 ${p.retirement_age}세 (적립 기간 ${m.years_to_retire}년)
@@ -598,20 +631,17 @@ function buildMarkdownReport(res) {
 - 예상 국민연금 유형: ${p.pension_type}
 - 희망 노후 월 생활비: ${formatWon(p.target_monthly_living)}
 - 개인연금 예상 수익률: ${p.annual_return_rate}% / 물가상승률: ${p.inflation_rate}%
-- 설명 수준: ${LEVEL_NAMES[p.explanation_level] || p.explanation_level}
 
 ## 2. 원자료 기반 핵심 지표
 - 국민연금 1인당 월평균 수령액: **${formatWon(m.nps_monthly)}**
 - 국민연금 단독 생활비 충족률: **${m.nps_coverage_pct}%** (월 부족분 ${formatWon(m.monthly_shortfall)})
+- 목표 100% 달성 필요 월 납입액: **${formatWon(m.required_monthly_for_100pct)}**
 - 기대여명 기준 총 부족 자금(현재가치): **${formatWon(m.total_shortfall_today)}**
 
-## 3. 시나리오별 비교
-| 시나리오 | 예상 적립금 | 개인연금 월 수령(확정형) | 총 월 현금흐름 (충족률) | 연 세액공제 환급 |
-| :--- | ---: | ---: | ---: | ---: |
+## 3. 기준 시나리오별 실질가치 비교
+| 시나리오 | 예상 적립금(실질) | 개인연금 월 수령(실질) | 총 월 현금흐름 (실질 충족률) |
+| :--- | ---: | ---: | ---: |
 ${rows}
-
-## 4. 맞춤형 해석 리포트
-${res.ai_report}
 
 ---
 *원자료 출처: ${v.nps_source} (${v.nps_latest_period}), ${v.life_source} | 검산: ${v.nps_type_avg_formula}*
@@ -937,11 +967,6 @@ function renderResults(res) {
   renderTable(res.scenarios);
   renderVerification(res.verification);
 
-  const badge = document.getElementById("ai-badge");
-  const levelText = LEVEL_NAMES[p.explanation_level] || "중급";
-  badge.textContent = `${levelText} · ${res.ai_status === "gemini" ? "Gemini AI" : "요약 리포트"}`;
-  document.getElementById("ai-report-body").innerHTML = renderMarkdown(res.ai_report);
-
   emptyState.classList.add("hidden");
   resultsArea.classList.remove("hidden");
 }
@@ -951,15 +976,14 @@ form.addEventListener("submit", async (e) => {
   if (isSubmitting) return;
   clearError();
 
-  const levelEl = document.querySelector('input[name="explanation_level"]:checked');
-    const payload = {
+  const payload = {
     current_age: Number(document.getElementById("current_age").value),
     retirement_age: Number(document.getElementById("retirement_age").value),
     gender: document.getElementById("gender").value,
     pension_type: document.getElementById("pension_type").value,
     target_monthly_living: Number(document.getElementById("target_monthly_living").value),
     salary_bracket: "5500_under",
-    explanation_level: levelEl ? levelEl.value : "intermediate",
+    explanation_level: "intermediate",
     annual_return_rate: Number(document.getElementById("annual_return_rate").value),
     inflation_rate: Number(document.getElementById("inflation_rate").value),
     custom_monthly_add: Number(document.getElementById("custom_monthly_add").value || 0),
