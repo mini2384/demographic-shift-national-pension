@@ -452,57 +452,10 @@
           </div>
         </section>
 
-        <!-- 예상 자산 추이 및 고갈 시점 차트 -->
-        <section class="card depletion-card">
-          <div class="section-header">
-            <h2>3. 예상 자산 추이 및 고갈 시점 비교 <span id="depletion-badge" class="depletion-badge">-</span></h2>
-            <div id="depletion-scenario-tabs" class="scenario-tabs" role="tablist" aria-label="고갈 시점 비교 시나리오"></div>
-          </div>
-          <p class="section-guide">
-            💡 <strong>보는 법:</strong> 보라색 선이 <code>0만</code> 선 아래로 내려가는 지점(빨간 점)이 <strong>모은 돈이 다 떨어지는 나이</strong>예요. 개인연금을 안 넣은 노란 점선과 얼마나 차이 나는지 비교해 보세요.
-          </p>
-          <div class="depletion-compare-strip">
-            <div class="depletion-box nps-only">
-              <span>국민연금 단독 (개인연금 0원)</span>
-              <strong id="depletion-nps-only-val">-</strong>
-              <small id="depletion-nps-only-sub">-</small>
-            </div>
-            <div class="depletion-box with-private">
-              <span id="depletion-private-label">국민연금 + 개인연금 병행</span>
-              <strong id="depletion-private-val">-</strong>
-              <small id="depletion-private-sub">-</small>
-            </div>
-          </div>
-          <div class="chart-dial-bar">
-            <label for="chart_living_dial">희망 월 생활비 실시간 조절:</label>
-            <input type="range" id="chart_living_dial" class="living-dial" min="500000" max="10000000" step="100000" value="2500000" />
-            <span id="chart-dial-value" class="dial-badge">250만 원</span>
-          </div>
-          <div class="depletion-legend">
-            <span><i class="legend-line solid-indigo"></i> 국민연금 + 개인연금 병행</span>
-            <span><i class="legend-line dashed-amber"></i> 국민연금 단독 (개인연금 0원)</span>
-          </div>
-          <div class="svg-wrap">
-            <svg id="depletion-svg" viewBox="0 0 740 280" role="img" aria-label="연령별 예상 자산 추이 및 고갈 시점 그래프"></svg>
-          </div>
-          <p class="table-note">
-            * 은퇴 전에는 선택 수익률로 적립하고, 은퇴 후에는 국민연금을 제외한 부족분(희망 생활비 - 국민연금)을 매월 인출(연 2.5% 운용 가정)할 때의 자산 잔액과 고갈 시점입니다.
-          </p>
-        </section>
-
-        <!-- 4. 미래 월 연금 총액 (실질 · 명목 간결 카드 표) -->
-        <section class="card">
-          <h2>4. 미래에 받게 될 월 연금 총액 (실질 · 명목 비교)</h2>
-          <p class="section-guide">
-            💡 <strong>보는 법:</strong> 큰 숫자는 <b>오늘 물가 기준(실질가치)</b> 월 총 수령액이고, 아래 작은 글씨는 은퇴 시점 <b>명목 화폐액</b>입니다.
-          </p>
-          <div id="pension-summary-cards" class="pension-summary-grid"></div>
-        </section>
-
-        <!-- 5. 부족분 맞춤 개인연금 선택 가이드 (간단명료·고시인성) -->
+        <!-- 3. 부족분 맞춤 개인연금 선택 가이드 (간단명료·고시인성) -->
         <section class="card guide-card-section">
           <div class="section-header">
-            <h2>5. 부족분 해결을 위한 개인연금 선택 가이드</h2>
+            <h2>3. 부족분 해결을 위한 개인연금 선택 가이드</h2>
             <div class="action-buttons">
               <button type="button" id="copy-btn" class="btn-secondary">결과 복사</button>
               <button type="button" id="download-btn" class="btn-secondary">Markdown 다운로드</button>
@@ -579,7 +532,7 @@
         <!-- 원자료 검증 영역 -->
         <section class="card verification-card">
           <div class="section-header">
-            <h2>6. 원자료 검증 정보</h2>
+            <h2>4. 원자료 검증 정보</h2>
             <div class="action-buttons">
               <a href="https://www.nps.or.kr" target="_blank" rel="noopener noreferrer" class="btn-secondary link-btn">국민연금공단 ↗</a>
               <a href="https://kosis.kr" target="_blank" rel="noopener noreferrer" class="btn-secondary link-btn">KOSIS 생명표 ↗</a>

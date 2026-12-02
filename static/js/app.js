@@ -21,9 +21,7 @@ let valueMode = "real"; // "real" (물가반영 실질가치, 기본) | "nominal
 
 const targetLivingInput = document.getElementById("target_monthly_living");
 const targetLivingDial = document.getElementById("target_living_dial");
-const chartLivingDial = document.getElementById("chart_living_dial");
 const dialValueDisplay = document.getElementById("dial-value-display");
-const chartDialValue = document.getElementById("chart-dial-value");
 
 function getPrivateMonthlyAdd() {
   return Math.max(0, Number(document.getElementById("custom_monthly_add")?.value || 0));
@@ -47,16 +45,14 @@ function syncLivingCostUI(rawVal, source) {
   if (source !== "input") targetLivingInput.value = num;
   const clamped = Math.min(10000000, Math.max(500000, num));
   if (source !== "formDial") targetLivingDial.value = clamped;
-  if (source !== "chartDial") chartLivingDial.value = clamped;
 
   dialValueDisplay.textContent = formatManWon(num);
-  chartDialValue.textContent = formatManWon(num);
 
   document.querySelectorAll(".preset-btn").forEach((b) => {
     b.classList.toggle("active", Number(b.dataset.target) === num);
   });
 
-  // 이미 분석 결과가 있으면 고갈 시점 차트와 기준선 즉시 반영
+  // 이미 분석 결과가 있으면 고갈 시점과 기준선 즉시 반영
   if (latestResult && num >= 500000 && num <= 30000000) {
     latestResult.inputs.target_monthly_living = num;
     const m = latestResult.core_metrics;
@@ -76,7 +72,6 @@ function syncLivingCostUI(rawVal, source) {
 }
 
 targetLivingDial.addEventListener("input", (e) => syncLivingCostUI(e.target.value, "formDial"));
-chartLivingDial.addEventListener("input", (e) => syncLivingCostUI(e.target.value, "chartDial"));
 targetLivingInput.addEventListener("input", (e) => syncLivingCostUI(e.target.value, "input"));
 
 document.querySelectorAll(".mode-btn").forEach((btn) => {
@@ -583,7 +578,6 @@ function updateLiveCompareAndCharts() {
   const compareList = [npsOnlySc, customSc, ...extraScenarios];
   renderTimelineChart(customSc, npsDisplay, npsStartAge);
   renderDepletionChart();
-  renderTable(compareList);
   renderPensionGuide();
 }
 
@@ -891,8 +885,8 @@ function computeDepletionCurve(currentAge, retirementAge, annualReturnPct, infla
 }
 
 function renderDepletionTabs() {
-  if (!latestResult) return;
   const tabsWrap = document.getElementById("depletion-scenario-tabs");
+  if (!latestResult || !tabsWrap) return;
   tabsWrap.innerHTML = "";
   const sliderVal = getPrivateMonthlyAdd();
   const candidates = [
@@ -942,65 +936,38 @@ function renderDepletionChart() {
   const depletionExactAge = withPrivate.depletionExactAge;
   const npsOnlyDepletionAge = npsOnly.depletionExactAge;
 
-  const badge = document.getElementById("depletion-badge");
   const topBanner = document.getElementById("top-depletion-banner");
   const topAgeEl = document.getElementById("top-depletion-age");
   const topScenarioEl = document.getElementById("top-depletion-scenario");
   const topSubEl = document.getElementById("top-depletion-sub");
 
-  // 비교 요약 박스 업데이트
-  const npsOnlyVal = document.getElementById("depletion-nps-only-val");
-  const npsOnlySub = document.getElementById("depletion-nps-only-sub");
-  const privLabel = document.getElementById("depletion-private-label");
-  const privVal = document.getElementById("depletion-private-val");
-  const privSub = document.getElementById("depletion-private-sub");
-
   const scenarioLabel = `월 ${(selectedDepletionMonthlyAdd / 10000).toLocaleString("ko-KR")}만 원 추가 납입`;
-  topScenarioEl.textContent = `${scenarioLabel} 기준`;
-  privLabel.textContent = `국민연금 + 개인연금 (${scenarioLabel})`;
-
-  const shortfallMonth = Math.max(0, p.target_monthly_living - npsMonthly);
-  if (npsOnlyDepletionAge !== null) {
-    npsOnlyVal.textContent = `만 ${p.retirement_age}세 (은퇴 즉시 부족)`;
-    npsOnlySub.textContent = `개인연금 0원 시 매월 ${formatWon(shortfallMonth)}씩 적자 누적`;
-  } else {
-    npsOnlyVal.textContent = "고갈 없음 (부족분 0원)";
-    npsOnlySub.textContent = "국민연금만으로 희망 생활비 충족";
-  }
+  if (topScenarioEl) topScenarioEl.textContent = `${scenarioLabel} 기준`;
 
   if (depletionExactAge !== null) {
     const ageLabel = Math.round(depletionExactAge);
     const gainedYears = Math.max(0, ageLabel - p.retirement_age);
-    badge.textContent = `병행 시 ${ageLabel}세 고갈`;
-    badge.classList.remove("safe");
-
-    privVal.textContent = `만 ${ageLabel}세 고갈 예상`;
-    privSub.textContent = npsOnlyDepletionAge !== null
-      ? `국민연금 단독 대비 노후 자금 +${gainedYears}년 연장`
-      : "100세 이전 고갈";
-
-    topBanner.classList.remove("safe");
-    topAgeEl.textContent = `만 ${ageLabel}세 고갈 예상`;
-    topSubEl.textContent = npsOnlyDepletionAge !== null
-      ? `국민연금 단독 시 ${p.retirement_age}세부터 부족 → 병행 시 ${ageLabel}세까지(+${gainedYears}년) 유지`
-      : `희망 월 생활비 ${formatManWon(p.target_monthly_living)} 유지 시 (물가 연 ${p.inflation_rate}% 반영)`;
+    if (topBanner) topBanner.classList.remove("safe");
+    if (topAgeEl) topAgeEl.textContent = `만 ${ageLabel}세 고갈 예상`;
+    if (topSubEl) {
+      topSubEl.textContent = npsOnlyDepletionAge !== null
+        ? `국민연금 단독 시 ${p.retirement_age}세부터 부족 → 병행 시 ${ageLabel}세까지(+${gainedYears}년) 유지`
+        : `희망 월 생활비 ${formatManWon(p.target_monthly_living)} 유지 시 (물가 연 ${p.inflation_rate}% 반영)`;
+    }
   } else {
     const endBal = points[points.length - 1].balance;
     const gainedYears = 100 - p.retirement_age;
-    badge.textContent = `병행 시 100세까지 유지`;
-    badge.classList.add("safe");
-
-    privVal.textContent = `100세까지 고갈 없음`;
-    privSub.textContent = `만 100세 예상 잔액 ${formatAxisEok(endBal)} (${valueMode === "real" ? "실질" : "명목"})`;
-
-    topBanner.classList.add("safe");
-    topAgeEl.textContent = `100세까지 고갈 없음`;
-    topSubEl.textContent = npsOnlyDepletionAge !== null
-      ? `국민연금 단독 시 ${p.retirement_age}세부터 부족 → 병행 시 100세까지(+${gainedYears}년 이상) 유지 (잔액 ${formatAxisEok(endBal)})`
-      : `만 100세 시점 예상 잔액 ${formatAxisEok(endBal)} (${valueMode === "real" ? "실질가치" : "명목가치"} 기준)`;
+    if (topBanner) topBanner.classList.add("safe");
+    if (topAgeEl) topAgeEl.textContent = `100세까지 고갈 없음`;
+    if (topSubEl) {
+      topSubEl.textContent = npsOnlyDepletionAge !== null
+        ? `국민연금 단독 시 ${p.retirement_age}세부터 부족 → 병행 시 100세까지(+${gainedYears}년 이상) 유지 (잔액 ${formatAxisEok(endBal)})`
+        : `만 100세 시점 예상 잔액 ${formatAxisEok(endBal)} (${valueMode === "real" ? "실질가치" : "명목가치"} 기준)`;
+    }
   }
 
   const svg = document.getElementById("depletion-svg");
+  if (!svg) return;
   const W = 740;
   const H = 280;
   const padL = 62;
