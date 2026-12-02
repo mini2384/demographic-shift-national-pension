@@ -145,6 +145,150 @@ document.addEventListener("keydown", (e) => {
 });
 
 // ---------------------------------------------------------------------------
+// 2-1. 연령·상황별 빠른 프리셋 (1번 위)
+// ---------------------------------------------------------------------------
+const PERSONA_PRESETS = {
+  "20s": {
+    current_age: 25,
+    retirement_age: 65,
+    life_expectancy_age: 87,
+    target_monthly_living: 2200000,
+    inflation_rate: 2.0,
+    nps_months: 300,
+    avg_monthly_income: 2600000,
+    nps_mode: "normal",
+    irp_current_balance: 3000000,
+    irp_return_rate: 5.0,
+    irp_mode: "annuity",
+    irp_payout_years: 20,
+    private_current_balance: 0,
+    custom_monthly_add: 150000,
+    annual_return_rate: 6.0,
+    insurance_balance: 0,
+    private_payout_years: 20,
+  },
+  "30s": {
+    current_age: 34,
+    retirement_age: 65,
+    life_expectancy_age: 87,
+    target_monthly_living: 2500000,
+    inflation_rate: 2.0,
+    nps_months: 324,
+    avg_monthly_income: 3600000,
+    nps_mode: "normal",
+    irp_current_balance: 25000000,
+    irp_return_rate: 4.5,
+    irp_mode: "annuity",
+    irp_payout_years: 15,
+    private_current_balance: 10000000,
+    custom_monthly_add: 300000,
+    annual_return_rate: 5.0,
+    insurance_balance: 0,
+    private_payout_years: 20,
+  },
+  "40s": {
+    current_age: 44,
+    retirement_age: 62,
+    life_expectancy_age: 86,
+    target_monthly_living: 3000000,
+    inflation_rate: 2.0,
+    nps_months: 300,
+    avg_monthly_income: 4500000,
+    nps_mode: "normal",
+    irp_current_balance: 70000000,
+    irp_return_rate: 4.0,
+    irp_mode: "annuity",
+    irp_payout_years: 15,
+    private_current_balance: 30000000,
+    custom_monthly_add: 500000,
+    annual_return_rate: 4.5,
+    insurance_balance: 0,
+    private_payout_years: 20,
+  },
+  "50s": {
+    current_age: 54,
+    retirement_age: 60,
+    life_expectancy_age: 85,
+    target_monthly_living: 2800000,
+    inflation_rate: 2.0,
+    nps_months: 288,
+    avg_monthly_income: 4800000,
+    nps_mode: "normal",
+    irp_current_balance: 120000000,
+    irp_return_rate: 3.5,
+    irp_mode: "annuity",
+    irp_payout_years: 15,
+    private_current_balance: 60000000,
+    custom_monthly_add: 600000,
+    annual_return_rate: 3.5,
+    insurance_balance: 0,
+    private_payout_years: 20,
+  },
+};
+
+function applyPersonaPreset(key) {
+  const cfg = PERSONA_PRESETS[key];
+  if (!cfg) return;
+
+  document.querySelectorAll(".persona-btn").forEach((b) => {
+    b.classList.toggle("active", b.dataset.persona === key);
+  });
+
+  const setPair = (inputId, dialId, val) => {
+    const inp = document.getElementById(inputId);
+    const dial = document.getElementById(dialId);
+    if (inp) inp.value = val;
+    if (dial) dial.value = Math.min(Number(dial.max), Math.max(Number(dial.min), val));
+  };
+
+  setPair("current_age", "current_age_dial", cfg.current_age);
+  setPair("retirement_age", "retirement_age_dial", cfg.retirement_age);
+  setPair("life_expectancy_age", "life_expectancy_dial", cfg.life_expectancy_age);
+  setPair("inflation_rate", "inflation_rate_dial", cfg.inflation_rate);
+  if (inflationToggle && inflationControls) {
+    inflationToggle.checked = true;
+    inflationControls.classList.remove("hidden");
+  }
+  syncLivingCostUI(cfg.target_monthly_living, "preset");
+
+  setPair("avg_monthly_income", "avg_income_dial", cfg.avg_monthly_income);
+  document.querySelectorAll(".receive-mode-btn").forEach((b) => {
+    b.classList.toggle("active", b.dataset.mode === cfg.nps_mode);
+  });
+  syncNpsMonths(cfg.nps_months);
+
+  setPair("irp_current_balance", "irp_balance_dial", cfg.irp_current_balance);
+  setPair("irp_return_rate", "irp_return_dial", cfg.irp_return_rate);
+  setPair("irp_payout_years", "irp_years_dial", cfg.irp_payout_years);
+  document.querySelectorAll(".irp-mode-btn").forEach((b) => {
+    b.classList.toggle("active", b.dataset.irpmode === cfg.irp_mode);
+  });
+
+  setPair("private_current_balance", "private_balance_dial", cfg.private_current_balance);
+  setPair("custom_monthly_add", "custom_monthly_dial", cfg.custom_monthly_add);
+  setPair("annual_return_rate", "annual_return_dial", cfg.annual_return_rate);
+  setPair("insurance_balance", "insurance_balance_dial", cfg.insurance_balance);
+  setPair("private_payout_years", "private_years_dial", cfg.private_payout_years);
+  selectedDepletionMonthlyAdd = cfg.custom_monthly_add;
+
+  document.querySelectorAll(".rate-preset-btn").forEach((b) => {
+    b.classList.toggle("active", Number(b.dataset.rate) === cfg.annual_return_rate);
+  });
+  document.querySelectorAll(".income-preset-btn").forEach((b) => {
+    b.classList.toggle("active", Number(b.dataset.income) === cfg.avg_monthly_income);
+  });
+
+  // 이미 결과 화면이 열려 있으면 새 프리셋으로 즉시 다시 계산
+  if (latestResult && !resultsArea.classList.contains("hidden")) {
+    form.dispatchEvent(new Event("submit", { cancelable: true }));
+  }
+}
+
+document.querySelectorAll(".persona-btn").forEach((btn) => {
+  btn.addEventListener("click", () => applyPersonaPreset(btn.dataset.persona));
+});
+
+// ---------------------------------------------------------------------------
 // 3. 입력 폼 4개 탭 전환 & 숫자 입력칸별 다이얼 양방향 동기화
 // ---------------------------------------------------------------------------
 document.querySelectorAll(".form-tab").forEach((tab) => {

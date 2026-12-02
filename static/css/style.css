@@ -2110,6 +2110,79 @@ th {
   background: var(--primary-dark);
 }
 
+/* 왼쪽 1번 위 연령·상황별 빠른 프리셋 카드 */
+.preset-card {
+  padding: 16px 18px;
+  margin-bottom: 16px;
+}
+
+.preset-card-header {
+  margin-bottom: 12px;
+}
+
+.preset-card-header strong {
+  display: block;
+  font-size: 0.98rem;
+  color: var(--primary-dark);
+  margin-bottom: 2px;
+}
+
+.preset-card-header small {
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.persona-preset-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.persona-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 10px 11px;
+  border-radius: 10px;
+  border: 1.5px solid var(--border);
+  background: var(--surface-alt);
+  color: var(--text);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
+}
+
+.persona-btn:hover {
+  border-color: var(--primary);
+}
+
+.persona-btn.active {
+  border-color: var(--primary);
+  background: var(--surface);
+  box-shadow: 0 3px 10px rgba(26, 75, 140, 0.14);
+}
+
+.persona-emoji {
+  font-size: 1.1rem;
+  line-height: 1;
+  margin-bottom: 2px;
+}
+
+.persona-btn strong {
+  font-size: 0.84rem;
+  color: var(--text);
+}
+
+.persona-btn.active strong {
+  color: var(--primary);
+}
+
+.persona-btn small {
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
 #timeline-svg {
   width: 100%;
   height: auto;
