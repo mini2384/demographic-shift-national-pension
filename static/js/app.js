@@ -439,7 +439,9 @@ document.querySelectorAll(".irp-mode-btn").forEach((btn) => {
 });
 
 const NPS_A_VALUE_2026 = 3089062;
-const NPS_REPLACEMENT_RATE = 0.43;
+const NPS_STATUTORY_COEFF = 1.2; // 국민연금법 제51조 (소득대체율 40% 기준)
+const NPS_B_MIN = 390000;
+const NPS_B_MAX = 6370000;
 
 const npsMonthsSlider = document.getElementById("nps_months_slider");
 const npsMonthsInput = document.getElementById("nps_months_input");
@@ -450,13 +452,36 @@ const avgIncomeDial = document.getElementById("avg_income_dial");
 const npsAmountBadge = document.getElementById("nps-amount-badge");
 
 function getNpsFormulaParams() {
-  const bVal = Math.max(0, Number(avgIncomeInput?.value || 3500000));
+  const bRaw = Math.max(0, Number(avgIncomeInput?.value || 3500000));
+  const bVal = Math.min(NPS_B_MAX, Math.max(NPS_B_MIN, bRaw));
   const months = Math.min(480, Math.max(120, Number(npsMonthsInput?.value || 240)));
   const years = months / 12;
+  const retireAge = Number(document.getElementById("retirement_age")?.value || 65);
   const mode = document.querySelector(".receive-mode-btn.active")?.dataset.mode || "normal";
-  const modeFactor = mode === "early" ? 0.7 : mode === "deferred" ? 1.36 : 1.0;
-  const npsMonthly = Math.round(NPS_REPLACEMENT_RATE * ((NPS_A_VALUE_2026 + bVal) / 2) * (years / 40) * modeFactor);
-  return { bVal, months, years, mode, modeFactor, npsMonthly };
+
+  let payRate = 1.0;
+  if (months >= 240) {
+    payRate = 1.0 + 0.05 * ((months - 240) / 12);
+  } else {
+    payRate = 0.5 + 0.05 * (Math.max(0, months - 120) / 12);
+  }
+
+  let modeFactor = 1.0;
+  let npsStartAge = 65;
+  let shiftYears = 0;
+  if (mode === "early") {
+    shiftYears = retireAge < 65 ? Math.min(5, Math.max(1, 65 - retireAge)) : 5;
+    modeFactor = 1.0 - 0.06 * shiftYears;
+    npsStartAge = 65 - shiftYears;
+  } else if (mode === "deferred") {
+    shiftYears = retireAge > 65 ? Math.min(5, retireAge - 65) : 5;
+    modeFactor = 1.0 + 0.072 * shiftYears;
+    npsStartAge = 65 + shiftYears;
+  }
+
+  const annualBasic = NPS_STATUTORY_COEFF * (NPS_A_VALUE_2026 + bVal) * payRate;
+  const npsMonthly = Math.round((annualBasic / 12) * modeFactor);
+  return { bRaw, bVal, months, years, payRate, mode, modeFactor, shiftYears, npsStartAge, npsMonthly };
 }
 
 function recalculateNpsLive() {
@@ -750,7 +775,8 @@ function updateLiveCompareAndCharts() {
 
   // 오른쪽 상단 히어로 요약 카드 & 3대 연금 카드(주택연금 제외) 업데이트 + 계산식 표시
   const extraCfg = getExtraAssetConfig();
-  const npsStartAge = p.pension_type.includes("조기") ? 60 : 65;
+  const npsF = getNpsFormulaParams();
+  const npsStartAge = npsF.npsStartAge;
   const retireAge = p.retirement_age;
   const endAge = Math.round(retireAge + m.life_expectancy_years);
   const retireImmediateMonthly = retireAge < npsStartAge ? privDisplay : (npsDisplay + privDisplay);
@@ -781,10 +807,13 @@ function updateLiveCompareAndCharts() {
     gapDescEl.textContent = `은퇴 직후(${retireAge}세)부터 국민연금 + 개인연금 동시 수령 (기대여명 ${m.life_expectancy_years}년)`;
   }
 
-  // 3대 연금 카드: 평소엔 깔끔한 숫자 + 1줄 요약, 토글 열면 출처·계산식·쉬운 풀이 표시
-  const npsF = getNpsFormulaParams();
-  const modeStr = npsF.modeFactor !== 1 ? ` × ${npsF.modeFactor}` : "";
-  const modeKorean = npsF.mode === "early" ? "조기수령(-30%)" : npsF.mode === "deferred" ? "연기수령(+36%)" : "정상수령";
+  // 3대 연금 카드: 국민연금법 제51조 범용 기본연금액 산식 표시
+  const modeStr = npsF.modeFactor !== 1 ? ` × ${npsF.modeFactor.toFixed(3)}` : "";
+  const modeKorean = npsF.mode === "early"
+    ? `${npsF.shiftYears}년 조기수령(-${npsF.shiftYears * 6}%)`
+    : npsF.mode === "deferred"
+      ? `${npsF.shiftYears}년 연기수령(+${(npsF.shiftYears * 7.2).toFixed(1)}%)`
+      : "정상수령";
 
   document.getElementById("pillar-nps-val").textContent = formatManWon(npsDisplay);
   document.getElementById("pillar-nps-sub").textContent = valueMode === "real"
@@ -793,11 +822,14 @@ function updateLiveCompareAndCharts() {
 
   const npsDetail = document.getElementById("pillar-nps-detail");
   if (npsDetail) {
-    const baseEq = `0.43 × (A ${formatManWon(NPS_A_VALUE_2026)} + B ${formatManWon(npsF.bVal)}) ÷ 2 × (${npsF.years}년 ÷ 40년)${modeStr} = ${formatWon(npsReal)}`;
+    const payLabel = npsF.months >= 240
+      ? `(1 + 0.05×${(npsF.years - 20).toFixed(1)}년)`
+      : `(0.5 + 0.05×${Math.max(0, npsF.years - 10).toFixed(1)}년)`;
+    const baseEq = `1.2 × (A ${formatManWon(NPS_A_VALUE_2026)} + B ${formatManWon(npsF.bVal)}) × ${payLabel} ÷ 12${modeStr} = ${formatWon(npsReal)}`;
     npsDetail.innerHTML = `
-      <p><b>출처:</b> 국민연금법 기본연금액 산식 (2026년 전체 평균 A값 309만 원 + 내 소득 B값)</p>
+      <p><b>출처:</b> 국민연금법 제51조 범용 기본연금액 산식 (소득대체율 40%, B값 상하한 39만~637만 적용)</p>
       <code>${valueMode === "real" ? baseEq : `${formatWon(npsReal)} × (1+${p.inflation_rate}%)^${m.years_to_retire}년 = ${formatWon(npsNom)}`}</code>
-      <p>전체 가입자 평균과 내 평균 월급의 중간값에 가입기간(40년 기준)을 곱해 계산했어요.</p>
+      <p>20년 기준 계수 1.2에 (A+B)와 가입기간 지급률(${(npsF.payRate * 100).toFixed(0)}%)을 곱하고 12개월로 나눈 법정 산식이에요.</p>
     `;
   }
 

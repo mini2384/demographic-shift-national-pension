@@ -39,8 +39,31 @@ PENSION_TYPE_DESCRIPTIONS = {
 
 TAX_CREDIT_LIMIT_WON = 9_000_000  # 연금저축(600만) + IRP 합산 세액공제 한도
 PENSION_INCOME_TAX_RATE = 0.055  # 연금소득세 5.5% (만 55~69세 기준)
-NPS_A_VALUE_2026 = 3_089_062  # 2026년 국민연금 A값 (전체 가입자 평균소득월액)
-NPS_REPLACEMENT_RATE = 0.43  # 2026년 기준 명목 소득대체율 (40년 가입 기준)
+NPS_A_VALUE_2026 = 3_089_062  # 국민연금 A값 (전체 가입자 평균소득월액)
+NPS_STATUTORY_COEFF = 1.2  # 국민연금법 제51조 기본연금액 계수 (소득대체율 40% 기준)
+NPS_B_MIN = 390_000  # 기준소득월액 하한
+NPS_B_MAX = 6_370_000  # 기준소득월액 상한
+
+
+def calc_statutory_nps_monthly(b_val: int, nps_months: int, receive_mode: str, retirement_age: int) -> int:
+    """국민연금법 제51조 범용 기본연금액 산식 (소득대체율 40%, 계수 1.2, B값 상하한, 조기/연기 년수 반영)."""
+    b_clamped = min(NPS_B_MAX, max(NPS_B_MIN, b_val))
+    if nps_months >= 240:
+        pay_rate = 1.0 + 0.05 * ((nps_months - 240) / 12.0)
+    else:
+        pay_rate = 0.5 + 0.05 * (max(0, nps_months - 120) / 12.0)
+
+    annual_basic = NPS_STATUTORY_COEFF * (NPS_A_VALUE_2026 + b_clamped) * pay_rate
+    if receive_mode == "early":
+        early_years = min(5, max(1, 65 - retirement_age)) if retirement_age < 65 else 5
+        mode_factor = 1.0 - 0.06 * early_years
+    elif receive_mode == "deferred":
+        defer_years = min(5, retirement_age - 65) if retirement_age > 65 else 5
+        mode_factor = 1.0 + 0.072 * defer_years
+    else:
+        mode_factor = 1.0
+
+    return round((annual_basic / 12.0) * mode_factor)
 
 
 # ---------------------------------------------------------------------------
@@ -295,13 +318,15 @@ def run_simulation(params: dict) -> dict:
     annual_return = params["annual_return_rate"] / 100.0
     inflation = params["inflation_rate"] / 100.0
 
-    # 1) 국민연금 수령액 (평균 소득월액 B값 기반 공식 우선, 없으면 직접입력 또는 원자료)
+    # 1) 국민연금 수령액 (국민연금법 제51조 범용 기본연금액 산식)
     nps_record = NPS_DATA["records"][pension_type]
     if params.get("avg_monthly_income") is not None:
-        b_val = params["avg_monthly_income"]
-        nps_years = params["nps_months"] / 12.0
-        mode_factor = {"early": 0.70, "normal": 1.00, "deferred": 1.36}.get(params["nps_receive_mode"], 1.00)
-        nps_monthly = round(NPS_REPLACEMENT_RATE * ((NPS_A_VALUE_2026 + b_val) / 2.0) * (nps_years / 40.0) * mode_factor)
+        nps_monthly = calc_statutory_nps_monthly(
+            params["avg_monthly_income"],
+            params["nps_months"],
+            params["nps_receive_mode"],
+            retirement_age,
+        )
     elif params["custom_nps_monthly"] is not None:
         nps_monthly = params["custom_nps_monthly"]
     else:
