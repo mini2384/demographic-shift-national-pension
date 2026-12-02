@@ -1766,3 +1766,51 @@ th {
   color: var(--accent);
   font-weight: 800;
 }
+
+/* 4. 미래 월 연금 총액 간결 카드 그리드 */
+.pension-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+}
+
+.summary-mini-card {
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--primary);
+  border-radius: var(--radius);
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.summary-mini-card.is-custom {
+  border-top-color: var(--accent);
+  background: var(--surface);
+  box-shadow: 0 3px 12px rgba(15, 157, 122, 0.12);
+}
+
+.summary-mini-title {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.summary-mini-val {
+  font-size: 1.65rem;
+  font-weight: 900;
+  color: var(--primary);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.summary-mini-card.is-custom .summary-mini-val {
+  color: var(--accent);
+}
+
+.summary-mini-sub {
+  font-size: 0.79rem;
+  color: var(--muted);
+  line-height: 1.4;
+}

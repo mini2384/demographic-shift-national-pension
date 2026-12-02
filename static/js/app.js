@@ -513,6 +513,7 @@ function updateLiveCompareAndCharts() {
 
   renderChart([customSc, ...liveBenchmarks], npsDisplay, targetDisplay);
   renderDepletionChart();
+  renderTable([customSc, ...liveBenchmarks]);
   renderPensionGuide();
 }
 
@@ -586,18 +587,20 @@ function renderChart(scenarios, npsMonthly, targetLiving) {
 }
 
 function renderTable(scenarios) {
-  const tbody = document.querySelector("#scenario-table tbody");
-  tbody.innerHTML = "";
+  const container = document.getElementById("pension-summary-cards");
+  if (!container || !latestResult) return;
+  container.innerHTML = "";
 
+  const infRate = latestResult.inputs.inflation_rate;
   scenarios.forEach((s) => {
-    const tr = document.createElement("tr");
-    tr.innerHTML = `
-      <td>${s.label}<br /><small>${s.description || ""}</small></td>
-      <td><strong>${formatWon(s.real_nest_egg)}</strong><br /><small>${formatWon(s.estimated_nest_egg)}</small></td>
-      <td><strong>${formatWon(s.real_private_monthly)}</strong><br /><small>${formatWon(s.private_monthly_fixed)}</small></td>
-      <td><strong>${formatWon(s.real_total_cashflow)}</strong> (${s.real_coverage_pct}%)<br /><small>명목 ${formatWon(s.total_monthly_cashflow)} (${s.coverage_pct}%)</small></td>
+    const card = document.createElement("article");
+    card.className = `summary-mini-card ${s.isCustom ? "is-custom" : ""}`;
+    card.innerHTML = `
+      <span class="summary-mini-title">${s.label}</span>
+      <strong class="summary-mini-val">${formatManWon(s.real_total_cashflow)}</strong>
+      <small class="summary-mini-sub">실질 충족률 ${s.real_coverage_pct}% (물가 ${infRate}% 명목 ${formatManWon(s.total_monthly_cashflow)})</small>
     `;
-    tbody.appendChild(tr);
+    container.appendChild(card);
   });
 }
 
@@ -964,7 +967,6 @@ function renderResults(res) {
   selectedDepletionMonthlyAdd = Number(monthlyAddSlider.value);
   renderDepletionTabs();
   updateLiveCompareAndCharts();
-  renderTable(res.scenarios);
   renderVerification(res.verification);
 
   emptyState.classList.add("hidden");
