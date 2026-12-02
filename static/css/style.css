@@ -64,28 +64,46 @@ body {
 }
 
 .hero {
-  background: #081c3a;
-  color: #ffffff;
-  padding: 14px 0 12px;
-  margin-bottom: 24px;
-}
-
-[data-theme="dark"] .hero {
-  background: #061226;
+  position: relative;
+  background: var(--bg);
+  color: var(--text);
+  padding: 0;
+  margin-bottom: 20px;
 }
 
 .hero-banner-wrap {
+  position: relative;
   width: 100%;
-  border-radius: 14px;
+  max-width: 1440px;
+  margin: 0 auto;
   overflow: hidden;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+}
+
+.hero-banner-wrap::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 45%;
+  background: linear-gradient(to bottom, rgba(7, 25, 52, 0) 0%, var(--bg) 100%);
+  pointer-events: none;
 }
 
 .hero-banner-img {
   width: 100%;
   height: auto;
+  max-height: 300px;
   display: block;
   object-fit: cover;
+  object-position: right center;
+}
+
+.hero-toolbar-wrap {
+  position: relative;
+  z-index: 2;
+  margin-top: -18px;
+  padding-bottom: 8px;
 }
 
 .hero-toolbar {
@@ -94,11 +112,37 @@ body {
   justify-content: space-between;
   align-items: center;
   gap: 10px;
-  margin-top: 12px;
+  margin-top: 0;
 }
 
 .hero-toolbar .source-shortcuts {
   margin-top: 0;
+}
+
+.hero-toolbar .shortcut-title {
+  color: var(--muted);
+}
+
+.hero-toolbar .shortcut-pill {
+  background: var(--surface);
+  color: var(--text);
+  border-color: var(--border);
+}
+
+.hero-toolbar .shortcut-pill kbd {
+  background: var(--surface-alt);
+  color: var(--muted);
+}
+
+.hero-toolbar .theme-toggle {
+  background: var(--surface);
+  color: var(--text);
+  border-color: var(--border);
+}
+
+.hero-toolbar .theme-toggle:hover,
+.hero-toolbar .shortcut-pill:hover {
+  border-color: var(--primary);
 }
 
 .hero-top {
