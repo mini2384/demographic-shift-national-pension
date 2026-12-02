@@ -1001,12 +1001,12 @@ function renderPensionGuide() {
   const shortfall = Math.max(0, p.target_monthly_living - m.nps_monthly);
   const { existingMonthly, netShortfall, requiredMonthly } = calcRequiredMonthlyRealistic();
 
-  document.getElementById("guide-shortfall-val").textContent = shortfall > 0 ? `월 ${formatManWon(shortfall)}` : "0원 (충족)";
+  document.getElementById("guide-shortfall-val").textContent = shortfall > 0 ? `월 ${formatManWon(shortfall)} 부족` : "0원 (부족 없음)";
   document.getElementById("guide-shortfall-formula").textContent = existingMonthly > 0
     ? `${formatManWon(p.target_monthly_living)} - 국민 ${formatManWon(m.nps_monthly)} = ${formatManWon(shortfall)} (기존 적립금 ${formatManWon(existingMonthly)} 충당 → 순 부족 ${formatManWon(netShortfall)})`
     : `${formatManWon(p.target_monthly_living)} - ${formatManWon(m.nps_monthly)} = ${formatManWon(shortfall)}`;
 
-  document.getElementById("guide-required-val").textContent = requiredMonthly > 0 ? `월 ${formatManWon(requiredMonthly)}` : "추가 납입 불필요";
+  document.getElementById("guide-required-val").textContent = requiredMonthly > 0 ? `월 ${formatManWon(requiredMonthly)} 더 저축` : "추가 저축 불필요";
   document.getElementById("guide-required-formula").textContent = requiredMonthly > 0
     ? `순 부족분 ${formatManWon(netShortfall)} 기준 · ${extra.privYears}년 수령 · ${m.years_to_retire}년 적립(${p.annual_return_rate}%) 반영`
     : (shortfall > 0 ? "국민연금 + 기존 적립금만으로 목표 생활비 100% 충족" : "국민연금만으로 목표 생활비 충족");
