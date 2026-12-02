@@ -24,8 +24,10 @@ const targetLivingDial = document.getElementById("target_living_dial");
 const chartLivingDial = document.getElementById("chart_living_dial");
 const dialValueDisplay = document.getElementById("dial-value-display");
 const chartDialValue = document.getElementById("chart-dial-value");
-const monthlyAddSlider = document.getElementById("monthly_add_slider");
-const monthlyAddBadge = document.getElementById("monthly-add-badge");
+
+function getPrivateMonthlyAdd() {
+  return Math.max(0, Number(document.getElementById("custom_monthly_add")?.value || 0));
+}
 
 function formatManWon(val) {
   const man = Math.round(val / 10000);
@@ -89,16 +91,6 @@ document.querySelectorAll(".mode-btn").forEach((btn) => {
     }
     updateLiveCompareAndCharts();
   });
-});
-
-monthlyAddSlider.addEventListener("input", (e) => {
-  const val = Number(e.target.value);
-  monthlyAddBadge.textContent = `월 ${(val / 10000).toLocaleString("ko-KR")}만 원`;
-  selectedDepletionMonthlyAdd = val;
-  if (latestResult) {
-    renderDepletionTabs();
-    updateLiveCompareAndCharts();
-  }
 });
 
 const LEVEL_NAMES = {
@@ -249,11 +241,8 @@ bindDialPair("life_expectancy_dial", "life_expectancy_age", null, (v) => `${v}�
 bindDialPair("inflation_rate_dial", "inflation_rate", null, (v) => `${Number(v).toFixed(1)}%`, handleInflationChange);
 bindDialPair("annual_return_dial", "annual_return_rate", null, (v) => `${Number(v).toFixed(1)}%`, handleAnnualReturnChange);
 bindDialPair("custom_monthly_dial", "custom_monthly_add", null, (v) => `${v}`, (v) => {
-  if (monthlyAddSlider && v <= 1500000) {
-    monthlyAddSlider.value = v;
-    monthlyAddBadge.textContent = `월 ${(v / 10000).toLocaleString("ko-KR")}만 원`;
-    selectedDepletionMonthlyAdd = v;
-  }
+  selectedDepletionMonthlyAdd = v;
+  if (latestResult) renderDepletionTabs();
   handleExtraAssetChange();
 });
 bindDialPair("irp_balance_dial", "irp_current_balance", null, (v) => `${v}`, handleExtraAssetChange);
@@ -536,7 +525,7 @@ function updateLiveCompareAndCharts() {
     ? `${p.pension_type} · 물가 ${p.inflation_rate}% 연동 시 은퇴시점 ${formatManWon(npsNom)}`
     : `${p.pension_type} (물가 연 ${p.inflation_rate}% 연동 은퇴시점 명목액)`;
 
-  const sliderVal = Number(monthlyAddSlider.value);
+  const sliderVal = getPrivateMonthlyAdd();
   const customSc = calcClientScenario(sliderVal);
 
   const privDisplay = valueMode === "real" ? customSc.real_private_monthly : customSc.private_monthly_fixed;
@@ -602,7 +591,6 @@ function updateLiveCompareAndCharts() {
 
 function renderTimelineChart(customSc, npsDisplay, npsStartAge) {
   const svg = document.getElementById("timeline-svg");
-  const summaryList = document.getElementById("timeline-summary-list");
   if (!svg || !latestResult) return;
 
   const p = latestResult.inputs;
@@ -668,26 +656,6 @@ function renderTimelineChart(customSc, npsDisplay, npsStartAge) {
     <path d="${makePath("total")}" fill="none" stroke="${totalColor}" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round" />
     ${xLabels.join("")}
   `;
-
-  if (summaryList) {
-    const peakVal = Math.max(...timeline.map((t) => t.total));
-    const peakAges = timeline.filter((t) => t.total === peakVal).map((t) => t.age);
-    const peakStart = peakAges[0];
-    const peakEnd = peakAges[peakAges.length - 1];
-    const lastVal = timeline[timeline.length - 1].total;
-    const dropPoint = timeline.find((t) => t.age > peakEnd && t.total < peakVal);
-
-    const items = [
-      `총 연금 수령액은 <strong>${peakStart}세부터 ${peakEnd}세까지 월 ${formatManWon(peakVal)}</strong>으로 가장 높습니다.`,
-    ];
-    if (dropPoint) {
-      items.push(`<strong>${dropPoint.age}세 이후</strong>에는 개인·퇴직연금 분할 종료로 <strong>월 ${formatManWon(lastVal)}</strong> 수준으로 감소합니다.`);
-    } else {
-      items.push(`${endAge}세까지 <strong>월 ${formatManWon(lastVal)}</strong> 수준이 유지됩니다.`);
-    }
-    items.push(`주요 소득원은 <strong>${npsStartAge}세부터 국민연금(초록 점선)</strong>입니다.`);
-    summaryList.innerHTML = items.map((t) => `<li>${t}</li>`).join("");
-  }
 
   const noteEl = document.getElementById("timeline-note");
   if (noteEl) {
@@ -928,7 +896,7 @@ function renderDepletionTabs() {
   if (!latestResult) return;
   const tabsWrap = document.getElementById("depletion-scenario-tabs");
   tabsWrap.innerHTML = "";
-  const sliderVal = Number(monthlyAddSlider.value);
+  const sliderVal = getPrivateMonthlyAdd();
   const candidates = [
     { label: `내 슬라이더 (${(sliderVal / 10000).toLocaleString("ko-KR")}만)`, monthly_add: sliderVal },
     ...latestResult.scenarios.filter((s) => s.monthly_add > 0 && s.monthly_add !== sliderVal),
@@ -1146,7 +1114,7 @@ function renderResults(res) {
   document.getElementById("m-total-shortfall").textContent = formatWon(m.total_shortfall_today);
   document.getElementById("m-future-shortfall").textContent = `물가반영 은퇴시점 월 부족분 ${formatWon(m.future_monthly_shortfall)}`;
 
-  selectedDepletionMonthlyAdd = Number(monthlyAddSlider.value);
+  selectedDepletionMonthlyAdd = getPrivateMonthlyAdd();
   renderDepletionTabs();
   updateLiveCompareAndCharts();
   renderVerification(res.verification);
