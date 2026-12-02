@@ -390,7 +390,8 @@ body {
 
 .preset-btn,
 .rate-preset-btn,
-.nps-preset-btn {
+.nps-preset-btn,
+.income-preset-btn {
   padding: 6px 10px;
   border: 1px solid var(--border);
   background: var(--surface-alt);
@@ -405,7 +406,9 @@ body {
 .rate-preset-btn.active,
 .rate-preset-btn:hover,
 .nps-preset-btn.active,
-.nps-preset-btn:hover {
+.nps-preset-btn:hover,
+.income-preset-btn.active,
+.income-preset-btn:hover {
   background: var(--primary);
   border-color: var(--primary);
   color: #ffffff;

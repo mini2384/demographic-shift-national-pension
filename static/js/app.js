@@ -279,55 +279,62 @@ document.querySelectorAll(".irp-mode-btn").forEach((btn) => {
   });
 });
 
+const NPS_A_VALUE_2026 = 3089062;
+const NPS_REPLACEMENT_RATE = 0.43;
+
 const npsMonthsSlider = document.getElementById("nps_months_slider");
 const npsMonthsInput = document.getElementById("nps_months_input");
 const npsMonthsDisplay = document.getElementById("nps-months-display");
 const pensionTypeInput = document.getElementById("pension_type");
-const customNpsInput = document.getElementById("custom_nps_monthly");
-const customNpsDial = document.getElementById("custom_nps_dial");
+const avgIncomeInput = document.getElementById("avg_monthly_income");
+const avgIncomeDial = document.getElementById("avg_income_dial");
 const npsAmountBadge = document.getElementById("nps-amount-badge");
 
-function applyNpsPreset(typeName, amount) {
-  if (customNpsInput) customNpsInput.value = amount;
-  if (customNpsDial) customNpsDial.value = Math.min(3000000, amount);
-  if (pensionTypeInput) pensionTypeInput.value = typeName;
-  if (npsAmountBadge) npsAmountBadge.textContent = typeName;
-  document.querySelectorAll(".nps-preset-btn").forEach((b) => {
-    b.classList.toggle("active", b.dataset.type === typeName);
-  });
-  handleCustomNpsChange(amount, false);
+function getNpsFormulaParams() {
+  const bVal = Math.max(0, Number(avgIncomeInput?.value || 3500000));
+  const months = Math.min(480, Math.max(120, Number(npsMonthsInput?.value || 240)));
+  const years = months / 12;
+  const mode = document.querySelector(".receive-mode-btn.active")?.dataset.mode || "normal";
+  const modeFactor = mode === "early" ? 0.7 : mode === "deferred" ? 1.36 : 1.0;
+  const npsMonthly = Math.round(NPS_REPLACEMENT_RATE * ((NPS_A_VALUE_2026 + bVal) / 2) * (years / 40) * modeFactor);
+  return { bVal, months, years, mode, modeFactor, npsMonthly };
 }
 
-function handleCustomNpsChange(val, markManual = true) {
-  const amount = Math.max(0, Number(val) || 0);
-  if (markManual) {
-    if (npsAmountBadge) npsAmountBadge.textContent = "직접 입력";
-    document.querySelectorAll(".nps-preset-btn").forEach((b) => b.classList.remove("active"));
-  }
+function recalculateNpsLive() {
+  const { bVal, npsMonthly } = getNpsFormulaParams();
+  document.querySelectorAll(".income-preset-btn").forEach((b) => {
+    b.classList.toggle("active", Number(b.dataset.income) === bVal);
+  });
+
   if (latestResult) {
     const m = latestResult.core_metrics;
-    m.nps_monthly = amount;
+    m.nps_monthly = npsMonthly;
     const target = latestResult.inputs.target_monthly_living;
-    m.nps_coverage_pct = Number(((amount / target) * 100).toFixed(1));
-    m.monthly_shortfall = Math.max(0, target - amount);
+    m.nps_coverage_pct = Number(((npsMonthly / target) * 100).toFixed(1));
+    m.monthly_shortfall = Math.max(0, target - npsMonthly);
     m.total_shortfall_today = Math.round(m.monthly_shortfall * m.retire_months);
     const infFactor = Math.pow(1 + latestResult.inputs.inflation_rate / 100, m.years_to_retire);
-    m.future_nps_monthly = Math.round(amount * infFactor);
+    m.future_nps_monthly = Math.round(npsMonthly * infFactor);
     m.future_monthly_shortfall = Math.round(m.monthly_shortfall * infFactor);
 
     document.getElementById("m-nps-coverage").textContent = `${m.nps_coverage_pct}%`;
-    document.getElementById("m-monthly-shortfall").textContent = `매월 ${formatWon(m.monthly_shortfall)} 부족`;
+    document.getElementById("m-monthly-shortfall").textContent =
+      `${formatWon(target)} - ${formatWon(npsMonthly)} = ${formatWon(m.monthly_shortfall)} 부족`;
     document.getElementById("m-total-shortfall").textContent = formatWon(m.total_shortfall_today);
-    document.getElementById("m-future-shortfall").textContent = `물가반영 은퇴시점 월 부족분 ${formatWon(m.future_monthly_shortfall)}`;
+    document.getElementById("m-future-shortfall").textContent =
+      `${formatWon(m.monthly_shortfall)} × ${m.retire_months}개월 = ${formatWon(m.total_shortfall_today)}`;
     updateLiveCompareAndCharts();
   }
 }
 
-bindDialPair("custom_nps_dial", "custom_nps_monthly", null, (v) => `${v}`, (v) => handleCustomNpsChange(v, true));
+bindDialPair("avg_income_dial", "avg_monthly_income", null, (v) => `${v}`, recalculateNpsLive);
 
-document.querySelectorAll(".nps-preset-btn").forEach((btn) => {
+document.querySelectorAll(".income-preset-btn").forEach((btn) => {
   btn.addEventListener("click", () => {
-    applyNpsPreset(btn.dataset.type, Number(btn.dataset.amount));
+    const val = Number(btn.dataset.income);
+    if (avgIncomeInput) avgIncomeInput.value = val;
+    if (avgIncomeDial) avgIncomeDial.value = Math.min(7000000, val);
+    recalculateNpsLive();
   });
 });
 
@@ -337,11 +344,12 @@ function syncNpsMonths(months) {
   if (npsMonthsInput) npsMonthsInput.value = clamped;
   if (npsMonthsDisplay) npsMonthsDisplay.textContent = `${Math.round(clamped / 12)}년 가입`;
   const activeMode = document.querySelector(".receive-mode-btn.active")?.dataset.mode || "normal";
-  if (activeMode !== "early") {
-    const targetType = clamped >= 240 ? "완전노령연금" : "감액노령연금";
-    const presetBtn = document.querySelector(`.nps-preset-btn[data-type="${targetType}"]`);
-    if (presetBtn) applyNpsPreset(targetType, Number(presetBtn.dataset.amount));
+  if (pensionTypeInput) {
+    pensionTypeInput.value = activeMode === "early"
+      ? "조기노령연금"
+      : (clamped >= 240 ? "완전노령연금" : "감액노령연금");
   }
+  recalculateNpsLive();
 }
 
 if (npsMonthsSlider) npsMonthsSlider.addEventListener("input", () => syncNpsMonths(npsMonthsSlider.value));
@@ -351,15 +359,15 @@ document.querySelectorAll(".receive-mode-btn").forEach((btn) => {
   btn.addEventListener("click", () => {
     document.querySelectorAll(".receive-mode-btn").forEach((b) => b.classList.remove("active"));
     btn.classList.add("active");
-    if (btn.dataset.mode === "early") {
-      const presetBtn = document.querySelector('.nps-preset-btn[data-type="조기노령연금"]');
-      if (presetBtn) applyNpsPreset("조기노령연금", Number(presetBtn.dataset.amount));
-    } else {
+    const modeLabel = btn.dataset.mode === "early" ? "조기수령 (-30%)" : btn.dataset.mode === "deferred" ? "연기수령 (+36%)" : "정상수령";
+    if (npsAmountBadge) npsAmountBadge.textContent = modeLabel;
+    if (pensionTypeInput) {
       const months = Number(npsMonthsSlider?.value || 240);
-      const targetType = months >= 240 ? "완전노령연금" : "감액노령연금";
-      const presetBtn = document.querySelector(`.nps-preset-btn[data-type="${targetType}"]`);
-      if (presetBtn) applyNpsPreset(targetType, Number(presetBtn.dataset.amount));
+      pensionTypeInput.value = btn.dataset.mode === "early"
+        ? "조기노령연금"
+        : (months >= 240 ? "완전노령연금" : "감액노령연금");
     }
+    recalculateNpsLive();
   });
 });
 
@@ -614,17 +622,16 @@ function updateLiveCompareAndCharts() {
     gapDescEl.textContent = `은퇴 직후(${retireAge}세)부터 국민연금 + 개인연금 동시 수령 (기대여명 ${m.life_expectancy_years}년)`;
   }
 
-  // 3대 연금 카드 계산식 표시
-  const v = latestResult.verification;
-  const isPresetNps = document.querySelector(".nps-preset-btn.active") !== null;
+  // 3대 연금 카드: 평균 소득월액(B값)·2026년 A값 기반 계산식 표시
+  const npsF = getNpsFormulaParams();
+  const modeStr = npsF.modeFactor !== 1 ? ` × ${npsF.modeFactor}` : "";
   document.getElementById("pillar-nps-val").textContent = formatManWon(npsDisplay);
   if (valueMode === "real") {
-    document.getElementById("pillar-nps-sub").textContent = isPresetNps
-      ? `원자료(${v.nps_latest_period}): ${v.nps_type_avg_formula}`
-      : `직접입력 월 ${formatWon(npsReal)} (원자료 전체평균 ${formatWon(v.nps_overall_avg)})`;
+    document.getElementById("pillar-nps-sub").textContent =
+      `0.43 × (A ${formatManWon(NPS_A_VALUE_2026)} + B ${formatManWon(npsF.bVal)}) ÷ 2 × (${npsF.years}년/40년)${modeStr} = ${formatWon(npsReal)}`;
   } else {
     document.getElementById("pillar-nps-sub").textContent =
-      `원자료 ${formatWon(npsReal)} × (1+${p.inflation_rate}%)^${m.years_to_retire}년 = ${formatWon(npsNom)}`;
+      `${formatWon(npsReal)} × (1+${p.inflation_rate}%)^${m.years_to_retire}년 = ${formatWon(npsNom)}`;
   }
 
   const irpNestDisp = valueMode === "real" ? customSc.irp_nest_real : customSc.irp_nest_nom;
@@ -1235,12 +1242,15 @@ form.addEventListener("submit", async (e) => {
   if (isSubmitting) return;
   clearError();
 
+  const npsF = getNpsFormulaParams();
   const payload = {
     current_age: Number(document.getElementById("current_age").value),
     retirement_age: Number(document.getElementById("retirement_age").value),
     gender: document.getElementById("gender").value,
     pension_type: document.getElementById("pension_type").value,
-    custom_nps_monthly: Number(document.getElementById("custom_nps_monthly").value || 0),
+    avg_monthly_income: npsF.bVal,
+    nps_months: npsF.months,
+    nps_receive_mode: npsF.mode,
     target_monthly_living: Number(document.getElementById("target_monthly_living").value),
     salary_bracket: "5500_under",
     explanation_level: "intermediate",

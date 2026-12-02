@@ -155,37 +155,36 @@
 
           <div class="form-group">
             <div class="dial-header">
-              <label for="custom_nps_monthly">예상 국민연금 월 수령액</label>
-              <span id="nps-amount-badge" class="dial-badge">완전노령연금</span>
+              <label for="avg_monthly_income">평균 소득월액 (B값)</label>
+              <span id="nps-amount-badge" class="dial-badge">정상수령</span>
             </div>
             <div class="input-unit-row">
-              <input type="number" id="custom_nps_monthly" name="custom_nps_monthly" min="0" max="10000000" step="10000" value="{{ NPS_DEFAULT_VAL if false else (pension_types | selectattr('name', 'equalto', '완전노령연금') | list | first).avg_monthly }}" required />
+              <input type="number" id="avg_monthly_income" name="avg_monthly_income" min="0" max="20000000" step="100000" value="3500000" required />
               <span class="unit-label">원</span>
             </div>
-            <input type="range" id="custom_nps_dial" class="living-dial" min="0" max="3000000" step="10000" value="{{ (pension_types | selectattr('name', 'equalto', '완전노령연금') | list | first).avg_monthly }}" aria-label="예상 국민연금 월 수령액 다이얼" />
+            <input type="range" id="avg_income_dial" class="living-dial" min="500000" max="7000000" step="100000" value="3500000" aria-label="평균 소득월액(B값) 다이얼" />
             <input type="hidden" id="pension_type" name="pension_type" value="완전노령연금" />
-            <div class="preset-buttons" role="group" aria-label="원자료 기준 빠른 채우기">
-              {% for pt in pension_types if pt.name in ['완전노령연금', '조기노령연금', '감액노령연금', '전체 평균'] %}
-                <button type="button" class="nps-preset-btn {% if pt.name == '완전노령연금' %}active{% endif %}" data-type="{{ pt.name }}" data-amount="{{ pt.avg_monthly }}">
-                  {{ pt.name.replace('노령연금', '') }} ({{ "{:,}".format((pt.avg_monthly / 10000) | round | int) }}만)
-                </button>
-              {% endfor %}
+            <div class="preset-buttons" role="group" aria-label="평균 소득월액 빠른 선택">
+              <button type="button" class="income-preset-btn" data-income="2500000">250만</button>
+              <button type="button" class="income-preset-btn active" data-income="3500000">350만</button>
+              <button type="button" class="income-preset-btn" data-income="4500000">450만</button>
+              <button type="button" class="income-preset-btn" data-income="5500000">550만</button>
             </div>
-            <small>직접 숫자를 입력하거나 원자료 평균 버튼으로 바로 채울 수 있어요.</small>
+            <small>가입기간 중 본인의 평균 월급(B값)을 입력하면 2026년 A값과 합산해 예상 연금을 계산해요.</small>
           </div>
 
           <div class="form-group">
             <label>수령 방식</label>
             <div class="receive-mode-grid" role="group" aria-label="국민연금 수령 방식">
-              <button type="button" class="receive-mode-btn" data-mode="early">조기수령</button>
+              <button type="button" class="receive-mode-btn" data-mode="early">조기수령 (-30%)</button>
               <button type="button" class="receive-mode-btn active" data-mode="normal">정상수령</button>
-              <button type="button" class="receive-mode-btn" data-mode="deferred">연기수령</button>
+              <button type="button" class="receive-mode-btn" data-mode="deferred">연기수령 (+36%)</button>
             </div>
           </div>
 
           <div class="nps-info-callout">
-            <strong>💡 {{ nps_meta.latest_period }} 국민연금 원자료 기준</strong>
-            <p>전체 노령연금 가중평균: <b>월 {{ "{:,}".format(nps_meta.overall_avg) }}원</b></p>
+            <strong>💡 2026년 A값(전체 가입자 평균소득): 3,089,062원</strong>
+            <p>{{ nps_meta.latest_period }} 원자료 전체 노령연금 평균: <b>월 {{ "{:,}".format(nps_meta.overall_avg) }}원</b></p>
           </div>
         </div>
 
