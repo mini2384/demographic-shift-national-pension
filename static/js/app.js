@@ -712,14 +712,74 @@ function renderTimelineChart(customSc, npsDisplay, npsStartAge) {
 
   const makePath = (key) => "M " + timeline.map((pt) => `${xPos(pt.age).toFixed(1)},${yPos(pt[key]).toFixed(1)}`).join(" L ");
 
+  // 범례에 각 그래프의 월 수령액 표시
+  const peakTotal = Math.max(...timeline.map((t) => t.total));
+  const setLeg = (id, val) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = val > 0 ? `(${formatManWon(val)})` : "(0원)";
+  };
+  setLeg("tl-leg-total", peakTotal);
+  setLeg("tl-leg-nps", npsDisplay);
+  setLeg("tl-leg-irp", extra.irpMode === "lumpsum" ? 0 : irpMonthly);
+  setLeg("tl-leg-priv", privMonthly);
+
+  // 그래프 선 위에 직접 금액 라벨 표시 (최대 합계, 국민연금, 퇴직연금, 개인연금)
+  const valueAnnotations = [];
+  const peakPt = timeline.find((t) => t.total === peakTotal);
+  if (peakPt && peakTotal > 0) {
+    const px = Math.min(W - padR - 36, Math.max(padL + 36, xPos(peakPt.age) + 28));
+    const py = Math.max(padT + 14, yPos(peakTotal) - 8);
+    valueAnnotations.push(`<text x="${px.toFixed(1)}" y="${py.toFixed(1)}" fill="${totalColor}" font-size="11.5" font-weight="800" text-anchor="middle">합계 ${Math.round(peakTotal / 10000).toLocaleString("ko-KR")}만</text>`);
+  }
+  if (npsDisplay > 0) {
+    const npsPt = timeline.find((t) => t.nps > 0);
+    if (npsPt) {
+      const nx = Math.min(W - padR - 42, xPos(npsPt.age) + 46);
+      const ny = yPos(npsDisplay) + 14;
+      valueAnnotations.push(`<text x="${nx.toFixed(1)}" y="${ny.toFixed(1)}" fill="#10b981" font-size="11" font-weight="700" text-anchor="middle">국민 ${Math.round(npsDisplay / 10000).toLocaleString("ko-KR")}만</text>`);
+    }
+  }
+  if (irpMonthly > 0 && extra.irpMode !== "lumpsum") {
+    const ix = padL + 38;
+    const iy = Math.max(padT + 14, yPos(irpMonthly) - 6);
+    valueAnnotations.push(`<text x="${ix.toFixed(1)}" y="${iy.toFixed(1)}" fill="#3b82f6" font-size="10.5" font-weight="700" text-anchor="start">IRP ${Math.round(irpMonthly / 10000).toLocaleString("ko-KR")}만</text>`);
+  }
+  if (privMonthly > 0) {
+    const prx = padL + 115;
+    const pry = Math.max(padT + 14, yPos(privMonthly) + 13);
+    valueAnnotations.push(`<text x="${prx.toFixed(1)}" y="${pry.toFixed(1)}" fill="#f59e0b" font-size="10.5" font-weight="700" text-anchor="start">개인 ${Math.round(privMonthly / 10000).toLocaleString("ko-KR")}만</text>`);
+  }
+
   svg.innerHTML = `
     ${gridLines}
     <path d="${makePath("nps")}" fill="none" stroke="#10b981" stroke-width="2.2" stroke-dasharray="5 4" />
     <path d="${makePath("irp")}" fill="none" stroke="#3b82f6" stroke-width="2.2" stroke-dasharray="5 4" />
     <path d="${makePath("priv")}" fill="none" stroke="#f59e0b" stroke-width="2.2" stroke-dasharray="5 4" />
     <path d="${makePath("total")}" fill="none" stroke="${totalColor}" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round" />
+    ${valueAnnotations.join("")}
     ${xLabels.join("")}
   `;
+
+  // 마우스/터치 호버 시 해당 나이의 각 연금 금액 툴팁 표시
+  const tooltip = document.getElementById("timeline-tooltip");
+  if (tooltip) {
+    svg.onmousemove = (evt) => {
+      const rect = svg.getBoundingClientRect();
+      const relX = ((evt.clientX - rect.left) / rect.width) * W;
+      const ratio = Math.min(1, Math.max(0, (relX - padL) / plotW));
+      const idx = Math.min(timeline.length - 1, Math.max(0, Math.round(ratio * (timeline.length - 1))));
+      const pt = timeline[idx];
+      tooltip.innerHTML = `
+        <strong>만 ${pt.age}세 월 수령액</strong>
+        전체 합계: <b>${formatManWon(pt.total)}</b><br />
+        국민연금: ${formatManWon(pt.nps)}<br />
+        퇴직연금(IRP): ${formatManWon(pt.irp)}<br />
+        개인연금: ${formatManWon(pt.priv)}
+      `;
+      tooltip.classList.remove("hidden");
+    };
+    svg.onmouseleave = () => tooltip.classList.add("hidden");
+  }
 
   const noteEl = document.getElementById("timeline-note");
   if (noteEl) {

@@ -1976,12 +1976,41 @@ th {
 }
 
 .timeline-svg-wrap {
+  position: relative;
   width: 100%;
   overflow: hidden;
   border-radius: 10px;
   background: var(--surface-alt);
   border: 1px solid var(--border);
   padding: 10px 6px 4px;
+}
+
+.tl-leg-val {
+  color: var(--primary);
+  font-weight: 800;
+  margin-left: 2px;
+}
+
+.timeline-tooltip {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 9px 12px;
+  font-size: 0.79rem;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.14);
+  pointer-events: none;
+  z-index: 3;
+  line-height: 1.5;
+}
+
+.timeline-tooltip strong {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--primary);
 }
 
 #timeline-svg {

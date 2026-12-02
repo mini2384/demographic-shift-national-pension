@@ -431,14 +431,15 @@
           </div>
 
           <div class="timeline-legend" aria-label="타임라인 범례">
-            <span><i class="tl-box tl-total"></i> 전체 합계</span>
-            <span><i class="tl-box tl-nps"></i> 국민연금</span>
-            <span><i class="tl-box tl-irp"></i> 퇴직연금 (IRP)</span>
-            <span><i class="tl-box tl-priv"></i> 개인연금</span>
+            <span><i class="tl-box tl-total"></i> 전체 합계 <strong id="tl-leg-total" class="tl-leg-val">-</strong></span>
+            <span><i class="tl-box tl-nps"></i> 국민연금 <strong id="tl-leg-nps" class="tl-leg-val">-</strong></span>
+            <span><i class="tl-box tl-irp"></i> 퇴직연금(IRP) <strong id="tl-leg-irp" class="tl-leg-val">-</strong></span>
+            <span><i class="tl-box tl-priv"></i> 개인연금 <strong id="tl-leg-priv" class="tl-leg-val">-</strong></span>
           </div>
 
           <div class="timeline-svg-wrap">
             <svg id="timeline-svg" viewBox="0 0 740 280" role="img" aria-label="연도별 월 수령액 타임라인 그래프"></svg>
+            <div id="timeline-tooltip" class="timeline-tooltip hidden" role="status"></div>
           </div>
 
           <p class="table-note" id="timeline-note">
