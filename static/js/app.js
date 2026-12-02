@@ -145,74 +145,7 @@ document.addEventListener("keydown", (e) => {
 });
 
 // ---------------------------------------------------------------------------
-// 3. 고정항목 (Pin) 저장 및 잠금 기능
-// ---------------------------------------------------------------------------
-function loadPinnedFields() {
-  try {
-    return JSON.parse(localStorage.getItem("ypp_pins") || "{}");
-  } catch {
-    return {};
-  }
-}
-
-function savePinnedFields(pins) {
-  localStorage.setItem("ypp_pins", JSON.stringify(pins));
-}
-
-function applyPinState(fieldId, isPinned) {
-  const el = document.getElementById(fieldId);
-  const btn = document.querySelector(`.pin-btn[data-pin="${fieldId}"]`);
-  if (!el || !btn) return;
-
-  btn.classList.toggle("pinned", isPinned);
-  btn.textContent = isPinned ? "📌 고정됨" : "📌 고정";
-  el.classList.toggle("is-pinned", isPinned);
-
-  if (el.tagName === "SELECT") {
-    el.disabled = isPinned;
-  } else {
-    el.readOnly = isPinned;
-  }
-  if (fieldId === "target_monthly_living") {
-    targetLivingDial.disabled = isPinned;
-  }
-}
-
-function initPins() {
-  const pins = loadPinnedFields();
-  Object.entries(pins).forEach(([fieldId, savedVal]) => {
-    const el = document.getElementById(fieldId);
-    if (el) {
-      el.value = savedVal;
-      applyPinState(fieldId, true);
-      if (fieldId === "target_monthly_living") {
-        syncLivingCostUI(savedVal, "input");
-      }
-    }
-  });
-
-  document.querySelectorAll(".pin-btn").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const fieldId = btn.dataset.pin;
-      const el = document.getElementById(fieldId);
-      if (!el) return;
-      const currentPins = loadPinnedFields();
-      const willPin = !btn.classList.contains("pinned");
-      if (willPin) {
-        currentPins[fieldId] = el.value;
-      } else {
-        delete currentPins[fieldId];
-      }
-      savePinnedFields(currentPins);
-      applyPinState(fieldId, willPin);
-    });
-  });
-}
-
-initPins();
-
-// ---------------------------------------------------------------------------
-// 3-1. 입력 폼 4개 탭 전환 & 국민연금 가입월수/수령방식/초기화 연동
+// 3. 입력 폼 4개 탭 전환 & 숫자 입력칸별 다이얼 양방향 동기화
 // ---------------------------------------------------------------------------
 document.querySelectorAll(".form-tab").forEach((tab) => {
   tab.addEventListener("click", () => {
@@ -228,6 +161,40 @@ document.querySelectorAll(".form-tab").forEach((tab) => {
   });
 });
 
+function bindDialPair(dialId, inputId, badgeId, formatter, onAfterSync) {
+  const dial = document.getElementById(dialId);
+  const input = document.getElementById(inputId);
+  const badge = document.getElementById(badgeId);
+  if (!dial || !input) return;
+
+  const updateBadge = (val) => {
+    if (badge) badge.textContent = formatter(val);
+  };
+
+  dial.addEventListener("input", () => {
+    input.value = dial.value;
+    updateBadge(Number(dial.value));
+    if (onAfterSync) onAfterSync(Number(dial.value));
+  });
+
+  input.addEventListener("input", () => {
+    const v = Number(input.value);
+    if (!Number.isNaN(v)) {
+      const min = Number(dial.min);
+      const max = Number(dial.max);
+      dial.value = Math.min(max, Math.max(min, v));
+      updateBadge(v);
+      if (onAfterSync) onAfterSync(v);
+    }
+  });
+}
+
+bindDialPair("current_age_dial", "current_age", "current-age-badge", (v) => `${v}세`);
+bindDialPair("retirement_age_dial", "retirement_age", "retirement-age-badge", (v) => `${v}세`);
+bindDialPair("inflation_rate_dial", "inflation_rate", "inflation-badge", (v) => `${Number(v).toFixed(1)}%`);
+bindDialPair("annual_return_dial", "annual_return_rate", "return-rate-badge", (v) => `${Number(v).toFixed(1)}%`);
+bindDialPair("custom_monthly_dial", "custom_monthly_add", "custom-add-badge", (v) => `${Math.round(v / 10000).toLocaleString("ko-KR")}만 원`);
+
 const npsMonthsSlider = document.getElementById("nps_months_slider");
 const npsMonthsDisplay = document.getElementById("nps-months-display");
 const pensionTypeSelect = document.getElementById("pension_type");
@@ -237,11 +204,9 @@ if (npsMonthsSlider) {
     const months = Number(npsMonthsSlider.value);
     const years = Math.round(months / 12);
     npsMonthsDisplay.textContent = `${months}개월 (${years}년)`;
-    if (!pensionTypeSelect.disabled) {
-      const activeMode = document.querySelector(".receive-mode-btn.active")?.dataset.mode || "normal";
-      if (activeMode !== "early") {
-        pensionTypeSelect.value = months >= 240 ? "완전노령연금" : "감액노령연금";
-      }
+    const activeMode = document.querySelector(".receive-mode-btn.active")?.dataset.mode || "normal";
+    if (activeMode !== "early") {
+      pensionTypeSelect.value = months >= 240 ? "완전노령연금" : "감액노령연금";
     }
   });
 }
@@ -250,13 +215,11 @@ document.querySelectorAll(".receive-mode-btn").forEach((btn) => {
   btn.addEventListener("click", () => {
     document.querySelectorAll(".receive-mode-btn").forEach((b) => b.classList.remove("active"));
     btn.classList.add("active");
-    if (!pensionTypeSelect.disabled) {
-      if (btn.dataset.mode === "early") {
-        pensionTypeSelect.value = "조기노령연금";
-      } else {
-        const months = Number(npsMonthsSlider?.value || 240);
-        pensionTypeSelect.value = months >= 240 ? "완전노령연금" : "감액노령연금";
-      }
+    if (btn.dataset.mode === "early") {
+      pensionTypeSelect.value = "조기노령연금";
+    } else {
+      const months = Number(npsMonthsSlider?.value || 240);
+      pensionTypeSelect.value = months >= 240 ? "완전노령연금" : "감액노령연금";
     }
   });
 });
@@ -264,32 +227,36 @@ document.querySelectorAll(".receive-mode-btn").forEach((btn) => {
 const resetFormBtn = document.getElementById("reset-form-btn");
 if (resetFormBtn) {
   resetFormBtn.addEventListener("click", () => {
-    const defaults = {
-      current_age: 28,
-      retirement_age: 65,
-      gender: "전체",
-      salary_bracket: "5500_under",
-      pension_type: "완전노령연금",
-      target_monthly_living: 2500000,
-      annual_return_rate: 4.5,
-      inflation_rate: 2.0,
-      custom_monthly_add: 0,
-    };
-    Object.entries(defaults).forEach(([id, val]) => {
-      const el = document.getElementById(id);
-      if (!el) return;
-      if ((el.tagName === "SELECT" && el.disabled) || (el.tagName === "INPUT" && el.readOnly)) {
-        return; // 고정된 항목은 유지
-      }
-      el.value = val;
-    });
+    document.getElementById("current_age").value = 28;
+    document.getElementById("current_age_dial").value = 28;
+    document.getElementById("current-age-badge").textContent = "28세";
+
+    document.getElementById("retirement_age").value = 65;
+    document.getElementById("retirement_age_dial").value = 65;
+    document.getElementById("retirement-age-badge").textContent = "65세";
+
+    document.getElementById("gender").value = "전체";
+    document.getElementById("pension_type").value = "완전노령연금";
+
+    document.getElementById("inflation_rate").value = 2.0;
+    document.getElementById("inflation_rate_dial").value = 2.0;
+    document.getElementById("inflation-badge").textContent = "2.0%";
+
+    document.getElementById("annual_return_rate").value = 4.5;
+    document.getElementById("annual_return_dial").value = 4.5;
+    document.getElementById("return-rate-badge").textContent = "4.5%";
+
+    document.getElementById("custom_monthly_add").value = 0;
+    document.getElementById("custom_monthly_dial").value = 0;
+    document.getElementById("custom-add-badge").textContent = "0만 원";
+
     if (npsMonthsSlider) {
       npsMonthsSlider.value = 240;
       npsMonthsDisplay.textContent = "240개월 (20년)";
     }
-    syncLivingCostUI(document.getElementById("target_monthly_living").value, "input");
+    syncLivingCostUI(2500000, "preset");
     document.querySelectorAll(".rate-preset-btn").forEach((b) => {
-      b.classList.toggle("active", Number(b.dataset.rate) === Number(document.getElementById("annual_return_rate").value));
+      b.classList.toggle("active", Number(b.dataset.rate) === 4.5);
     });
   });
 }
@@ -300,10 +267,11 @@ const inflationInput = document.getElementById("inflation_rate");
 
 document.querySelectorAll(".rate-preset-btn").forEach((btn) => {
   btn.addEventListener("click", () => {
-    if (annualReturnInput.readOnly) return;
     document.querySelectorAll(".rate-preset-btn").forEach((b) => b.classList.remove("active"));
     btn.classList.add("active");
     annualReturnInput.value = btn.dataset.rate;
+    document.getElementById("annual_return_dial").value = btn.dataset.rate;
+    document.getElementById("return-rate-badge").textContent = `${Number(btn.dataset.rate).toFixed(1)}%`;
     annualReturnInput.dispatchEvent(new Event("input"));
   });
 });
@@ -336,7 +304,6 @@ inflationInput.addEventListener("input", () => {
 // 생활비 프리셋 버튼
 document.querySelectorAll(".preset-btn").forEach((btn) => {
   btn.addEventListener("click", () => {
-    if (targetLivingInput.readOnly) return;
     syncLivingCostUI(btn.dataset.target, "preset");
   });
 });
@@ -361,8 +328,7 @@ function clearError() {
 const APP_USAGE_TIPS = [
   "🌙 우측 상단의 다크 모드를 이용해 눈의 피로를 줄여 보세요!",
   "🎓 초급·중급·고급 중 자신의 눈높이에 맞는 설명 수준을 고를 수 있습니다.",
-  "📌 자주 사용하는 항목 옆 '고정' 버튼을 눌러 값을 고정시켜 보세요!",
-  "🎚️ 희망 월 생활비 다이얼과 개인연금 슬라이더를 움직이면 결과가 실시간으로 바뀝니다.",
+  "🎚️ 각 숫자 입력칸 위의 다이얼을 움직이면 손쉽게 값을 조절할 수 있습니다.",
   "💡 실질가치·명목가치 전환 버튼으로 물가상승이 반영된 오늘의 구매력을 확인해 보세요.",
   "🔗 상단 바로가기(Alt+1, Alt+2)로 국민연금공단·통계청 원자료를 바로 열 수 있습니다.",
 ];
@@ -598,8 +564,6 @@ function renderTable(scenarios) {
       <td><strong>${formatWon(s.real_nest_egg)}</strong><br /><small>${formatWon(s.estimated_nest_egg)}</small></td>
       <td><strong>${formatWon(s.real_private_monthly)}</strong><br /><small>${formatWon(s.private_monthly_fixed)}</small></td>
       <td><strong>${formatWon(s.real_total_cashflow)}</strong> (${s.real_coverage_pct}%)<br /><small>명목 ${formatWon(s.total_monthly_cashflow)} (${s.coverage_pct}%)</small></td>
-      <td>${formatWon(s.annual_tax_refund)}</td>
-      <td>${formatWon(s.effective_monthly_cost)}</td>
     `;
     tbody.appendChild(tr);
   });
@@ -989,13 +953,13 @@ form.addEventListener("submit", async (e) => {
   clearError();
 
   const levelEl = document.querySelector('input[name="explanation_level"]:checked');
-  const payload = {
+    const payload = {
     current_age: Number(document.getElementById("current_age").value),
     retirement_age: Number(document.getElementById("retirement_age").value),
     gender: document.getElementById("gender").value,
     pension_type: document.getElementById("pension_type").value,
     target_monthly_living: Number(document.getElementById("target_monthly_living").value),
-    salary_bracket: document.getElementById("salary_bracket").value,
+    salary_bracket: "5500_under",
     explanation_level: levelEl ? levelEl.value : "intermediate",
     annual_return_rate: Number(document.getElementById("annual_return_rate").value),
     inflation_rate: Number(document.getElementById("inflation_rate").value),

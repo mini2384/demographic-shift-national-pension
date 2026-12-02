@@ -65,18 +65,20 @@
         <div id="tab-basic" class="tab-panel">
           <div class="form-row">
             <div class="form-group">
-              <div class="label-row">
+              <div class="dial-header">
                 <label for="current_age">현재 나이 (만)</label>
-                <button type="button" class="pin-btn" data-pin="current_age" title="이 항목 값 고정">📌 고정</button>
+                <span id="current-age-badge" class="dial-badge">28세</span>
               </div>
+              <input type="range" id="current_age_dial" class="living-dial" min="18" max="75" step="1" value="28" aria-label="현재 나이 다이얼" />
               <input type="number" id="current_age" name="current_age" min="18" max="75" value="28" required />
               <small>만 18세 ~ 75세</small>
             </div>
             <div class="form-group">
-              <div class="label-row">
+              <div class="dial-header">
                 <label for="retirement_age">은퇴 희망 나이 (만)</label>
-                <button type="button" class="pin-btn" data-pin="retirement_age" title="이 항목 값 고정">📌 고정</button>
+                <span id="retirement-age-badge" class="dial-badge">65세</span>
               </div>
+              <input type="range" id="retirement_age_dial" class="living-dial" min="30" max="80" step="1" value="65" aria-label="은퇴 희망 나이 다이얼" />
               <input type="number" id="retirement_age" name="retirement_age" min="30" max="80" value="65" required />
               <small>현재 나이보다 크게 입력</small>
             </div>
@@ -84,10 +86,7 @@
 
           <div class="form-row">
             <div class="form-group">
-              <div class="label-row">
-                <label for="gender">기대여명 성별 기준</label>
-                <button type="button" class="pin-btn" data-pin="gender" title="이 항목 값 고정">📌 고정</button>
-              </div>
+              <label for="gender">기대여명 성별 기준</label>
               <select id="gender" name="gender">
                 <option value="전체" selected>전체 평균</option>
                 <option value="남자">남자</option>
@@ -96,10 +95,11 @@
               <small>통계청 생명표 인출 기간 산정용</small>
             </div>
             <div class="form-group">
-              <div class="label-row">
+              <div class="dial-header">
                 <label for="inflation_rate">예상 연 물가상승률 (%)</label>
-                <button type="button" class="pin-btn" data-pin="inflation_rate" title="이 항목 값 고정">📌 고정</button>
+                <span id="inflation-badge" class="dial-badge">2.0%</span>
               </div>
+              <input type="range" id="inflation_rate_dial" class="living-dial" min="0" max="10" step="0.1" value="2.0" aria-label="물가상승률 다이얼" />
               <input type="number" id="inflation_rate" name="inflation_rate" min="0" max="10" step="0.1" value="2.0" required />
               <small>물가상승 반영 (보통 2%)</small>
             </div>
@@ -107,10 +107,7 @@
 
           <div class="form-group">
             <div class="dial-header">
-              <div class="label-row" style="margin-bottom:0;">
-                <label for="target_monthly_living">희망 노후 월 생활비 (원)</label>
-                <button type="button" class="pin-btn" data-pin="target_monthly_living" title="이 항목 값 고정">📌 고정</button>
-              </div>
+              <label for="target_monthly_living">희망 노후 월 생활비 (원)</label>
               <span id="dial-value-display" class="dial-badge">250만 원</span>
             </div>
             <input type="range" id="target_living_dial" class="living-dial" min="500000" max="10000000" step="100000" value="2500000" aria-label="희망 노후 월 생활비 다이얼" />
@@ -175,10 +172,7 @@
           </div>
 
           <div class="form-group">
-            <div class="label-row">
-              <label for="pension_type">예상 국민연금 수급 유형 (원자료 매칭)</label>
-              <button type="button" class="pin-btn" data-pin="pension_type" title="이 항목 값 고정">📌 고정</button>
-            </div>
+            <label for="pension_type">예상 국민연금 수급 유형 (원자료 매칭)</label>
             <select id="pension_type" name="pension_type">
               {% for pt in pension_types %}
                 <option value="{{ pt.name }}" {% if pt.name == '완전노령연금' %}selected{% endif %}>
@@ -197,23 +191,11 @@
 
         <!-- TAB 3: 퇴직연금 (IRP) -->
         <div id="tab-irp" class="tab-panel hidden">
-          <div class="form-group">
-            <div class="label-row">
-              <label for="salary_bracket">총급여 구간 (세액공제율)</label>
-              <button type="button" class="pin-btn" data-pin="salary_bracket" title="이 항목 값 고정">📌 고정</button>
-            </div>
-            <select id="salary_bracket" name="salary_bracket">
-              <option value="5500_under" selected>총급여 5,500만 원 이하 (16.5%)</option>
-              <option value="5500_over">총급여 5,500만 원 초과 (13.2%)</option>
-            </select>
-            <small>연말정산 세금 환급 비율이에요. 잘 모르면 기본값 그대로 두세요!</small>
-          </div>
-
           <div class="nps-info-callout">
-            <strong>💼 퇴직연금 (IRP) 세액공제 핵심 안내</strong>
+            <strong>💼 퇴직연금 (IRP) 운용 안내</strong>
             <p>
-              • <b>연금저축(연 600만 원)</b> + <b>퇴직연금 IRP(연 300만 원)</b>을 합산해 <b>최대 연 900만 원(월 75만 원)</b>까지 세액공제 혜택을 받을 수 있습니다.<br />
-              • 총급여 5,500만 원 이하이면 최대 <b>연 148.5만 원</b>을 연말정산으로 돌려받습니다.
+              • 개인연금 추가 납입액 중 IRP 비중(1/3)을 분리해 은퇴 후 기대여명 기간 동안 나누어 받는 시나리오로 계산됩니다.<br />
+              • 아래 <b>개인연금</b> 탭에서 예상 수익률과 추가 납입액을 다이얼로 조절해 보세요.
             </p>
           </div>
         </div>
@@ -221,9 +203,16 @@
         <!-- TAB 4: 개인연금 -->
         <div id="tab-private" class="tab-panel hidden">
           <div class="form-group">
-            <div class="label-row">
+            <div class="dial-header">
               <label for="annual_return_rate">개인연금 예상 연 수익률 (%)</label>
-              <button type="button" class="pin-btn" data-pin="annual_return_rate" title="이 항목 값 고정">📌 고정</button>
+              <span id="return-rate-badge" class="dial-badge">4.5%</span>
+            </div>
+            <input type="range" id="annual_return_dial" class="living-dial" min="0" max="30" step="0.1" value="4.5" aria-label="예상 연 수익률 다이얼" />
+            <div class="dial-scale">
+              <span>0%</span>
+              <span>7%</span>
+              <span>15%</span>
+              <span>30%</span>
             </div>
             <input type="number" id="annual_return_rate" name="annual_return_rate" min="0" max="30" step="0.1" value="4.5" required />
             <div class="preset-buttons" role="group" aria-label="수익률 빠른 선택">
@@ -237,9 +226,19 @@
           </div>
 
           <div class="form-group">
-            <label for="custom_monthly_add">추가 비교할 월 납입액 (선택, 원)</label>
+            <div class="dial-header">
+              <label for="custom_monthly_add">추가 비교할 월 납입액 (선택, 원)</label>
+              <span id="custom-add-badge" class="dial-badge">0만 원</span>
+            </div>
+            <input type="range" id="custom_monthly_dial" class="living-dial" min="0" max="3000000" step="50000" value="0" aria-label="추가 월 납입액 다이얼" />
+            <div class="dial-scale">
+              <span>0원</span>
+              <span>50만</span>
+              <span>150만</span>
+              <span>300만</span>
+            </div>
             <input type="number" id="custom_monthly_add" name="custom_monthly_add" min="0" max="5000000" step="50000" value="0" placeholder="예: 200000 (미입력 시 기준 시나리오 자동 비교)" />
-            <small>기본 비교표(15만·37.5만·75만·100% 달성액) 외에 따로 보고 싶은 금액이 있으면 입력하세요.</small>
+            <small>기준 시나리오 외에 따로 보고 싶은 금액이 있으면 다이얼이나 숫자로 입력하세요.</small>
           </div>
 
           <div class="nps-info-callout">
@@ -493,9 +492,9 @@
 
         <!-- 시나리오 상세 표 -->
         <section class="card">
-          <h2>4. 기준 시나리오별 실질·명목 비교 및 세액공제 표</h2>
+          <h2>4. 기준 시나리오별 실질·명목 비교표</h2>
           <p class="section-guide">
-            💡 <strong>표 읽는 팁:</strong> <b>굵은 글씨(실질)</b>는 오늘 물가 기준의 진짜 가치이고, <b>연 세액공제 환급액</b>은 매년 연말정산 때 돌려받는 현금 보너스입니다.
+            💡 <strong>표 읽는 팁:</strong> <b>굵은 글씨(실질)</b>는 오늘 물가 기준의 진짜 구매력이고, 아래 작은 글씨는 은퇴 시점 명목 화폐액입니다.
           </p>
           <div class="table-wrap">
             <table id="scenario-table">
@@ -505,8 +504,6 @@
                   <th>예상 적립금<br /><small>(실질 / 명목)</small></th>
                   <th>개인연금 월 수령액<br /><small>(실질 / 명목)</small></th>
                   <th>총 월 현금흐름<br /><small>(실질 충족률 / 명목)</small></th>
-                  <th>연 세액공제 환급액</th>
-                  <th>세액공제 반영<br />실질 월 부담</th>
                 </tr>
               </thead>
               <tbody></tbody>
