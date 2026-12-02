@@ -212,27 +212,94 @@ function handleInflationChange(inf) {
   }
 }
 
-bindDialPair("current_age_dial", "current_age", "current-age-badge", (v) => `${v}세`);
-bindDialPair("retirement_age_dial", "retirement_age", "retirement-age-badge", (v) => `${v}세`);
-bindDialPair("inflation_rate_dial", "inflation_rate", "inflation-badge", (v) => `${Number(v).toFixed(1)}%`, handleInflationChange);
-bindDialPair("annual_return_dial", "annual_return_rate", "return-rate-badge", (v) => `${Number(v).toFixed(1)}%`, handleAnnualReturnChange);
-bindDialPair("custom_monthly_dial", "custom_monthly_add", "custom-add-badge", (v) => `${Math.round(v / 10000).toLocaleString("ko-KR")}만 원`);
+function getExtraAssetConfig() {
+  const irpBalance = Math.max(0, Number(document.getElementById("irp_current_balance")?.value || 0));
+  const irpRate = Math.max(0, Number(document.getElementById("irp_return_rate")?.value || 4.0));
+  const irpYears = Math.max(5, Number(document.getElementById("irp_payout_years")?.value || 15));
+  const irpMode = document.querySelector(".irp-mode-btn.active")?.dataset.irpmode || "annuity";
 
-const npsMonthsSlider = document.getElementById("nps_months_slider");
-const npsMonthsDisplay = document.getElementById("nps-months-display");
-const pensionTypeSelect = document.getElementById("pension_type");
+  const privBalance = Math.max(0, Number(document.getElementById("private_current_balance")?.value || 0));
+  const insBalance = Math.max(0, Number(document.getElementById("insurance_balance")?.value || 0));
+  const privYears = Math.max(5, Number(document.getElementById("private_payout_years")?.value || 20));
+  return { irpBalance, irpRate, irpYears, irpMode, privBalance, insBalance, privYears };
+}
 
-if (npsMonthsSlider) {
-  npsMonthsSlider.addEventListener("input", () => {
-    const months = Number(npsMonthsSlider.value);
-    const years = Math.round(months / 12);
-    npsMonthsDisplay.textContent = `${months}개월 (${years}년)`;
-    const activeMode = document.querySelector(".receive-mode-btn.active")?.dataset.mode || "normal";
-    if (activeMode !== "early") {
-      pensionTypeSelect.value = months >= 240 ? "완전노령연금" : "감액노령연금";
+function handleExtraAssetChange() {
+  if (latestResult) {
+    updateLiveCompareAndCharts();
+  }
+}
+
+bindDialPair("current_age_dial", "current_age", null, (v) => `${v}세`);
+bindDialPair("retirement_age_dial", "retirement_age", null, (v) => `${v}세`);
+bindDialPair("life_expectancy_dial", "life_expectancy_age", null, (v) => `${v}세`);
+bindDialPair("inflation_rate_dial", "inflation_rate", null, (v) => `${Number(v).toFixed(1)}%`, handleInflationChange);
+bindDialPair("annual_return_dial", "annual_return_rate", null, (v) => `${Number(v).toFixed(1)}%`, handleAnnualReturnChange);
+bindDialPair("custom_monthly_dial", "custom_monthly_add", null, (v) => `${v}`, (v) => {
+  if (monthlyAddSlider && v <= 1500000) {
+    monthlyAddSlider.value = v;
+    monthlyAddBadge.textContent = `월 ${(v / 10000).toLocaleString("ko-KR")}만 원`;
+    selectedDepletionMonthlyAdd = v;
+  }
+  handleExtraAssetChange();
+});
+bindDialPair("irp_balance_dial", "irp_current_balance", null, (v) => `${v}`, handleExtraAssetChange);
+bindDialPair("irp_return_dial", "irp_return_rate", null, (v) => `${v}`, handleExtraAssetChange);
+bindDialPair("irp_years_dial", "irp_payout_years", null, (v) => `${v}`, handleExtraAssetChange);
+bindDialPair("private_balance_dial", "private_current_balance", null, (v) => `${v}`, handleExtraAssetChange);
+bindDialPair("insurance_balance_dial", "insurance_balance", null, (v) => `${v}`, handleExtraAssetChange);
+bindDialPair("private_years_dial", "private_payout_years", null, (v) => `${v}`, handleExtraAssetChange);
+
+// 물가상승률 반영 토글 스위치
+const inflationToggle = document.getElementById("inflation_toggle");
+const inflationControls = document.getElementById("inflation_controls");
+if (inflationToggle && inflationControls) {
+  inflationToggle.addEventListener("change", () => {
+    const enabled = inflationToggle.checked;
+    inflationControls.classList.toggle("hidden", !enabled);
+    const rateInput = document.getElementById("inflation_rate");
+    const rateDial = document.getElementById("inflation_rate_dial");
+    if (!enabled) {
+      rateInput.dataset.prevRate = rateInput.value;
+      rateInput.value = 0;
+      rateDial.value = 0;
+      handleInflationChange(0);
+    } else {
+      const restored = Number(rateInput.dataset.prevRate || 2.0) || 2.0;
+      rateInput.value = restored;
+      rateDial.value = restored;
+      handleInflationChange(restored);
     }
   });
 }
+
+// 퇴직연금 수령방식 버튼 (연금수령 / 일시금)
+document.querySelectorAll(".irp-mode-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".irp-mode-btn").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    handleExtraAssetChange();
+  });
+});
+
+const npsMonthsSlider = document.getElementById("nps_months_slider");
+const npsMonthsInput = document.getElementById("nps_months_input");
+const npsMonthsDisplay = document.getElementById("nps-months-display");
+const pensionTypeSelect = document.getElementById("pension_type");
+
+function syncNpsMonths(months) {
+  const clamped = Math.min(480, Math.max(120, Number(months) || 240));
+  if (npsMonthsSlider) npsMonthsSlider.value = clamped;
+  if (npsMonthsInput) npsMonthsInput.value = clamped;
+  if (npsMonthsDisplay) npsMonthsDisplay.textContent = `${Math.round(clamped / 12)}년 가입`;
+  const activeMode = document.querySelector(".receive-mode-btn.active")?.dataset.mode || "normal";
+  if (activeMode !== "early" && pensionTypeSelect) {
+    pensionTypeSelect.value = clamped >= 240 ? "완전노령연금" : "감액노령연금";
+  }
+}
+
+if (npsMonthsSlider) npsMonthsSlider.addEventListener("input", () => syncNpsMonths(npsMonthsSlider.value));
+if (npsMonthsInput) npsMonthsInput.addEventListener("input", () => syncNpsMonths(npsMonthsInput.value));
 
 document.querySelectorAll(".receive-mode-btn").forEach((btn) => {
   btn.addEventListener("click", () => {
@@ -250,33 +317,33 @@ document.querySelectorAll(".receive-mode-btn").forEach((btn) => {
 const resetFormBtn = document.getElementById("reset-form-btn");
 if (resetFormBtn) {
   resetFormBtn.addEventListener("click", () => {
-    document.getElementById("current_age").value = 28;
-    document.getElementById("current_age_dial").value = 28;
-    document.getElementById("current-age-badge").textContent = "28세";
-
-    document.getElementById("retirement_age").value = 65;
-    document.getElementById("retirement_age_dial").value = 65;
-    document.getElementById("retirement-age-badge").textContent = "65세";
-
+    const resetPairs = [
+      ["current_age", "current_age_dial", 28],
+      ["retirement_age", "retirement_age_dial", 65],
+      ["life_expectancy_age", "life_expectancy_dial", 87],
+      ["inflation_rate", "inflation_rate_dial", 2.0],
+      ["annual_return_rate", "annual_return_dial", 4.5],
+      ["custom_monthly_add", "custom_monthly_dial", 300000],
+      ["irp_current_balance", "irp_balance_dial", 0],
+      ["irp_return_rate", "irp_return_dial", 4.0],
+      ["irp_payout_years", "irp_years_dial", 15],
+      ["private_current_balance", "private_balance_dial", 0],
+      ["insurance_balance", "insurance_balance_dial", 0],
+      ["private_payout_years", "private_years_dial", 20],
+    ];
+    resetPairs.forEach(([inputId, dialId, val]) => {
+      const inp = document.getElementById(inputId);
+      const dial = document.getElementById(dialId);
+      if (inp) inp.value = val;
+      if (dial) dial.value = val;
+    });
     document.getElementById("gender").value = "전체";
     document.getElementById("pension_type").value = "완전노령연금";
-
-    document.getElementById("inflation_rate").value = 2.0;
-    document.getElementById("inflation_rate_dial").value = 2.0;
-    document.getElementById("inflation-badge").textContent = "2.0%";
-
-    document.getElementById("annual_return_rate").value = 4.5;
-    document.getElementById("annual_return_dial").value = 4.5;
-    document.getElementById("return-rate-badge").textContent = "4.5%";
-
-    document.getElementById("custom_monthly_add").value = 0;
-    document.getElementById("custom_monthly_dial").value = 0;
-    document.getElementById("custom-add-badge").textContent = "0만 원";
-
-    if (npsMonthsSlider) {
-      npsMonthsSlider.value = 240;
-      npsMonthsDisplay.textContent = "240개월 (20년)";
+    if (inflationToggle) {
+      inflationToggle.checked = true;
+      inflationControls.classList.remove("hidden");
     }
+    syncNpsMonths(240);
     syncLivingCostUI(2500000, "preset");
     document.querySelectorAll(".rate-preset-btn").forEach((b) => {
       b.classList.toggle("active", Number(b.dataset.rate) === 4.5);
@@ -293,7 +360,6 @@ document.querySelectorAll(".rate-preset-btn").forEach((btn) => {
     btn.classList.add("active");
     annualReturnInput.value = btn.dataset.rate;
     document.getElementById("annual_return_dial").value = btn.dataset.rate;
-    document.getElementById("return-rate-badge").textContent = `${Number(btn.dataset.rate).toFixed(1)}%`;
     handleAnnualReturnChange(Number(btn.dataset.rate));
   });
 });
@@ -378,6 +444,7 @@ function validateFrontend(data) {
 function calcClientScenario(monthlyAdd) {
   const p = latestResult.inputs;
   const m = latestResult.core_metrics;
+  const extra = getExtraAssetConfig();
   const npsReal = m.nps_monthly;
   const inf = p.inflation_rate / 100;
   const infFactor = Math.pow(1 + inf, m.years_to_retire);
@@ -385,28 +452,41 @@ function calcClientScenario(monthlyAdd) {
   const futureTarget = Math.round(p.target_monthly_living * infFactor);
 
   const accumMonths = m.years_to_retire * 12;
-  const retireMonths = m.retire_months;
   const rAcc = (p.annual_return_rate / 100) / 12;
+  const rIrp = (extra.irpRate / 100) / 12;
   const payoutNomM = 0.025 / 12;
   const payoutRealM = (((1 + 0.025) / (1 + inf)) - 1) / 12;
 
-  let nestEgg = 0;
+  // 1) 개인연금 (연금저축 적립금 + 연금보험 적립금 + 월 추가 납입)
+  let privNest = (extra.privBalance + extra.insBalance) * Math.pow(1 + rAcc, accumMonths);
   if (monthlyAdd > 0) {
-    nestEgg = rAcc > 0
-      ? Math.round(monthlyAdd * ((Math.pow(1 + rAcc, accumMonths) - 1) / rAcc))
-      : Math.round(monthlyAdd * accumMonths);
+    privNest += rAcc > 0
+      ? monthlyAdd * ((Math.pow(1 + rAcc, accumMonths) - 1) / rAcc)
+      : monthlyAdd * accumMonths;
   }
-  const realNestEgg = Math.round(nestEgg / infFactor);
+  privNest = Math.round(privNest);
 
-  const grossNom = payoutNomM > 0
-    ? nestEgg * (payoutNomM / (1 - Math.pow(1 + payoutNomM, -retireMonths)))
-    : nestEgg / retireMonths;
-  const privNom = Math.round(grossNom * 0.945);
+  // 2) 퇴직연금 (IRP 현재 적립금 복리)
+  const irpNest = extra.irpMode === "lumpsum" ? 0 : Math.round(extra.irpBalance * Math.pow(1 + rIrp, accumMonths));
 
-  const grossReal = Math.abs(payoutRealM) > 1e-9
-    ? realNestEgg * (payoutRealM / (1 - Math.pow(1 + payoutRealM, -retireMonths)))
-    : realNestEgg / retireMonths;
-  const privReal = Math.round(grossReal * 0.945);
+  const privMonths = extra.privYears * 12;
+  const irpMonths = extra.irpYears * 12;
+
+  const calcMonthly = (nest, months, rateM) => {
+    if (nest <= 0 || months <= 0) return 0;
+    const gross = Math.abs(rateM) > 1e-9
+      ? nest * (rateM / (1 - Math.pow(1 + rateM, -months)))
+      : nest / months;
+    return Math.round(gross * 0.945);
+  };
+
+  const privNomOnly = calcMonthly(privNest, privMonths, payoutNomM);
+  const privRealOnly = calcMonthly(Math.round(privNest / infFactor), privMonths, payoutRealM);
+  const irpNomOnly = calcMonthly(irpNest, irpMonths, payoutNomM);
+  const irpRealOnly = calcMonthly(Math.round(irpNest / infFactor), irpMonths, payoutRealM);
+
+  const privNom = privNomOnly + irpNomOnly;
+  const privReal = privRealOnly + irpRealOnly;
 
   const totalNom = npsNom + privNom;
   const totalReal = npsReal + privReal;
@@ -416,6 +496,10 @@ function calcClientScenario(monthlyAdd) {
     monthly_add: monthlyAdd,
     private_monthly_fixed: privNom,
     real_private_monthly: privReal,
+    priv_only_nom: privNomOnly,
+    priv_only_real: privRealOnly,
+    irp_only_nom: irpNomOnly,
+    irp_only_real: irpRealOnly,
     total_monthly_cashflow: totalNom,
     real_total_cashflow: totalReal,
     coverage_pct: futureTarget > 0 ? Number(((totalNom / futureTarget) * 100).toFixed(1)) : 0,
@@ -483,19 +567,23 @@ function updateLiveCompareAndCharts() {
     gapDescEl.textContent = `은퇴 직후부터 국민연금과 개인연금을 함께 수령합니다. (기대여명 ${m.life_expectancy_years}년 기준)`;
   }
 
-  // 3대 연금 카드 (국민연금, 퇴직연금 IRP 1/3, 개인연금 연금저축 2/3 — 주택연금 제외)
-  const irpMonthly = Math.round(privDisplay / 3);
-  const pensionSavingsMonthly = privDisplay - irpMonthly;
-  const retireYearsRounded = Math.round(m.life_expectancy_years);
+  // 3대 연금 카드 (국민연금, 퇴직연금 IRP, 개인연금 연금저축·보험 — 주택연금 제외)
+  const extraCfg = getExtraAssetConfig();
+  const irpMonthly = valueMode === "real" ? customSc.irp_only_real : customSc.irp_only_nom;
+  const pensionSavingsMonthly = valueMode === "real" ? customSc.priv_only_real : customSc.priv_only_nom;
 
   document.getElementById("pillar-nps-val").textContent = formatManWon(npsDisplay);
   document.getElementById("pillar-nps-sub").textContent = valueMode === "real"
     ? `${npsStartAge}세 개시 (물가 ${p.inflation_rate}% 연동 시 ${formatManWon(npsNom)})`
     : `${npsStartAge}세 개시 (물가 ${p.inflation_rate}% 연동 명목액)`;
   document.getElementById("pillar-irp-val").textContent = formatManWon(irpMonthly);
-  document.getElementById("pillar-irp-sub").textContent = irpMonthly > 0 ? `${retireYearsRounded}년 분할 (IRP 비중 1/3)` : "미사용";
+  document.getElementById("pillar-irp-sub").textContent = extraCfg.irpMode === "lumpsum"
+    ? "일시금 수령 선택"
+    : (irpMonthly > 0 ? `${extraCfg.irpYears}년 분할 수령` : "적립금 0원 (퇴직연금 탭에서 입력)");
   document.getElementById("pillar-priv-val").textContent = formatManWon(pensionSavingsMonthly);
-  document.getElementById("pillar-priv-sub").textContent = pensionSavingsMonthly > 0 ? `${retireYearsRounded}년 분할 (연금저축 2/3)` : "미사용";
+  document.getElementById("pillar-priv-sub").textContent = pensionSavingsMonthly > 0
+    ? `${extraCfg.privYears}년 분할 수령`
+    : "미사용";
 
   // 국민연금 단독 + 내 슬라이더(+직접입력)만 간결하게 비교
   const npsOnlyRaw = latestResult.scenarios.find((s) => s.monthly_add === 0) || calcClientScenario(0);
@@ -703,15 +791,18 @@ function renderMarkdown(md) {
   return html.join("\n");
 }
 
-function computeDepletionCurve(currentAge, retirementAge, annualReturnPct, inflationPct, monthlyAdd, npsMonthly, targetLiving) {
+function computeDepletionCurve(currentAge, retirementAge, annualReturnPct, inflationPct, monthlyAdd, npsMonthly, targetLiving, includeInitialAssets = true) {
   const maxAge = 100;
   const inf = inflationPct / 100;
   const rNomAccM = (annualReturnPct / 100) / 12;
   const rNomPayM = 0.025 / 12;
   const baseNetWithdraw = Math.max(0, targetLiving - npsMonthly);
 
-  const points = [{ age: currentAge, balance: 0 }];
-  let balance = 0;
+  const extra = getExtraAssetConfig();
+  let balance = includeInitialAssets
+    ? (extra.privBalance + extra.insBalance + (extra.irpMode === "lumpsum" ? 0 : extra.irpBalance))
+    : 0;
+  const points = [{ age: currentAge, balance }];
   let depletionExactAge = null;
 
   for (let age = currentAge; age < maxAge; age++) {
@@ -781,7 +872,8 @@ function renderDepletionChart() {
     p.inflation_rate,
     0,
     npsMonthly,
-    p.target_monthly_living
+    p.target_monthly_living,
+    false
   );
 
   const points = withPrivate.points;

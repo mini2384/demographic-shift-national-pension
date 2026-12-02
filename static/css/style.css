@@ -1814,3 +1814,121 @@ th {
   color: var(--muted);
   line-height: 1.4;
 }
+
+/* 이미지 스타일 입력칸 + 단위 + 하단 슬라이더 + 토글 */
+.input-unit-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.input-unit-row input[type="number"] {
+  flex: 1;
+  font-weight: 700;
+  font-size: 0.98rem;
+  padding: 10px 14px;
+  background: var(--surface-alt);
+  border: 1px solid var(--input-border);
+  border-radius: 8px;
+}
+
+.unit-label {
+  min-width: 28px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.inline-gender-select {
+  width: auto !important;
+  padding: 4px 8px !important;
+  font-size: 0.78rem !important;
+  border-radius: 6px !important;
+}
+
+.receive-mode-grid.two-col {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.irp-mode-btn {
+  padding: 10px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-alt);
+  color: var(--text);
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.irp-mode-btn.active {
+  background: rgba(99, 102, 241, 0.14);
+  border-color: #6366f1;
+  color: #4f46e5;
+  font-weight: 700;
+}
+
+[data-theme="dark"] .irp-mode-btn.active {
+  color: #a5b4fc;
+}
+
+.toggle-field-group {
+  border-top: 1px solid var(--border);
+  padding-top: 14px;
+}
+
+.toggle-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.toggle-row label {
+  margin-bottom: 0;
+}
+
+.switch {
+  position: relative;
+  display: inline-block;
+  width: 44px;
+  height: 24px;
+}
+
+.switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.switch-slider {
+  position: absolute;
+  cursor: pointer;
+  inset: 0;
+  background: var(--track-bg);
+  border-radius: 999px;
+  transition: 0.2s;
+}
+
+.switch-slider::before {
+  content: "";
+  position: absolute;
+  height: 18px;
+  width: 18px;
+  left: 3px;
+  bottom: 3px;
+  background: #ffffff;
+  border-radius: 50%;
+  transition: 0.2s;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+
+.switch input:checked + .switch-slider {
+  background: var(--primary);
+}
+
+.switch input:checked + .switch-slider::before {
+  transform: translateX(20px);
+}
