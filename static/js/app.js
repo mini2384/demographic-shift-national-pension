@@ -997,8 +997,8 @@ function renderTimelineChart(customSc, npsDisplay, npsStartAge, targetDisplay) {
   }
 }
 
-function calcRequiredMonthlyRealistic() {
-  if (!latestResult) return { existingMonthly: 0, netShortfall: 0, requiredMonthly: 0 };
+function calcRequiredMonthlyFromShortfall(shortfallReal) {
+  if (!latestResult || shortfallReal <= 0) return 0;
   const p = latestResult.inputs;
   const m = latestResult.core_metrics;
   const extra = getExtraAssetConfig();
@@ -1006,40 +1006,17 @@ function calcRequiredMonthlyRealistic() {
   const infFactor = Math.pow(1 + inf, m.years_to_retire);
   const accumMonths = m.years_to_retire * 12;
   const rAcc = (p.annual_return_rate / 100) / 12;
-  const rIrp = (extra.irpRate / 100) / 12;
   const payoutRealM = (((1 + 0.025) / (1 + inf)) - 1) / 12;
 
-  const calcRealMonthly = (nomNest, years) => {
-    const months = years * 12;
-    if (nomNest <= 0 || months <= 0) return 0;
-    const realNest = nomNest / infFactor;
-    const gross = Math.abs(payoutRealM) > 1e-9
-      ? realNest * (payoutRealM / (1 - Math.pow(1 + payoutRealM, -months)))
-      : realNest / months;
-    return Math.round(gross * 0.945);
-  };
-
-  const irpNest = extra.irpMode === "lumpsum" ? 0 : extra.irpBalance * Math.pow(1 + rIrp, accumMonths);
-  const privInitNest = (extra.privBalance + extra.insBalance) * Math.pow(1 + rAcc, accumMonths);
-  const existingMonthly = calcRealMonthly(irpNest, extra.irpYears) + calcRealMonthly(privInitNest, extra.privYears);
-
-  const baseShortfall = Math.max(0, p.target_monthly_living - m.nps_monthly);
-  const netShortfall = Math.max(0, baseShortfall - existingMonthly);
-
-  let requiredMonthly = 0;
-  if (netShortfall > 0) {
-    const privMonths = extra.privYears * 12;
-    const grossNeeded = netShortfall / 0.945;
-    const pvNeededReal = Math.abs(payoutRealM) > 1e-9
-      ? grossNeeded * ((1 - Math.pow(1 + payoutRealM, -privMonths)) / payoutRealM)
-      : grossNeeded * privMonths;
-    const fvFactor = rAcc > 0
-      ? (Math.pow(1 + rAcc, accumMonths) - 1) / rAcc
-      : accumMonths;
-    requiredMonthly = Math.round(((pvNeededReal * infFactor) / fvFactor) / 10000) * 10000;
-  }
-
-  return { existingMonthly, netShortfall, requiredMonthly };
+  const privMonths = extra.privYears * 12;
+  const grossNeeded = shortfallReal / 0.945;
+  const pvNeededReal = Math.abs(payoutRealM) > 1e-9
+    ? grossNeeded * ((1 - Math.pow(1 + payoutRealM, -privMonths)) / payoutRealM)
+    : grossNeeded * privMonths;
+  const fvFactor = rAcc > 0
+    ? (Math.pow(1 + rAcc, accumMonths) - 1) / rAcc
+    : accumMonths;
+  return Math.round(((pvNeededReal * infFactor) / fvFactor) / 10000) * 10000;
 }
 
 function renderPensionGuide() {
@@ -1047,11 +1024,29 @@ function renderPensionGuide() {
   const p = latestResult.inputs;
   const m = latestResult.core_metrics;
   const extra = getExtraAssetConfig();
-  const shortfall = Math.max(0, p.target_monthly_living - m.nps_monthly);
-  const { existingMonthly, netShortfall, requiredMonthly } = calcRequiredMonthlyRealistic();
+  const customSc = calcClientScenario(getPrivateMonthlyAdd());
 
-  document.getElementById("guide-shortfall-val").textContent = shortfall > 0 ? `월 ${formatManWon(shortfall)} 부족` : "0원 (부족 없음)";
-  document.getElementById("guide-required-val").textContent = requiredMonthly > 0 ? `월 ${formatManWon(requiredMonthly)} 더 저축` : "추가 저축 불필요";
+  const npsReal = m.nps_monthly;
+  const irpReal = customSc.irp_only_real;
+  const privReal = customSc.priv_only_real;
+  const totalPensionReal = npsReal + irpReal + privReal;
+  const finalShortfall = Math.max(0, p.target_monthly_living - totalPensionReal);
+  const extraNeeded = calcRequiredMonthlyFromShortfall(finalShortfall);
+
+  const shortfallEl = document.getElementById("guide-shortfall-val");
+  if (finalShortfall > 0) {
+    shortfallEl.textContent = `월 ${formatManWon(finalShortfall)} 부족`;
+    shortfallEl.classList.add("warn");
+    shortfallEl.classList.remove("accent");
+  } else {
+    shortfallEl.textContent = "0원 (목표 달성! 🎉)";
+    shortfallEl.classList.remove("warn");
+    shortfallEl.classList.add("accent");
+  }
+
+  document.getElementById("guide-required-val").textContent = extraNeeded > 0
+    ? `월 ${formatManWon(extraNeeded)} 더 저축`
+    : "추가 저축 불필요";
 
   const rate = p.annual_return_rate;
   let recKey = "irp";
@@ -1067,11 +1062,12 @@ function renderPensionGuide() {
 
   const guidePanel = document.getElementById("guide-formula-panel");
   if (guidePanel) {
+    const surplus = Math.max(0, totalPensionReal - p.target_monthly_living);
     guidePanel.innerHTML = `
-      <p><b>① 은퇴 후 매월 부족한 생활비 출처:</b> 기본정보의 희망 월 생활비 - 국민연금(2026년 A값+B값 산식)</p>
-      <code>${formatManWon(p.target_monthly_living)} - 국민연금 ${formatManWon(m.nps_monthly)} = 월 ${formatManWon(shortfall)} 부족${existingMonthly > 0 ? ` (기존 IRP·개인연금 적립금 충당 ${formatManWon(existingMonthly)} 제외 시 순 부족 ${formatManWon(netShortfall)})` : ""}</code>
-      <p><b>② 목표 100% 채우기 위한 추가 저축액 계산 원리:</b> 순 부족분(${formatManWon(netShortfall)})을 은퇴 후 ${extra.privYears}년 동안 세후(94.5%)로 받기 위해 필요한 목돈을, 남은 ${m.years_to_retire}년 동안 연 ${p.annual_return_rate}% 복리(물가 ${p.inflation_rate}% 반영)로 역산한 금액입니다.</p>
-      <code>${requiredMonthly > 0 ? `순 부족 월 ${formatManWon(netShortfall)} ÷ 94.5% (${extra.privYears}년 인출) → ${m.years_to_retire}년 적립(연 ${p.annual_return_rate}%) 역산 = 월 ${formatManWon(requiredMonthly)} 더 저축` : "국민연금 + 기존 보유 적립금만으로 목표 생활비 100%를 충족합니다."}</code>
+      <p><b>① 은퇴 후 최종 부족분 출처:</b> 희망 월 생활비 - (국민연금 + 퇴직연금 IRP + 개인연금 합계)</p>
+      <code>${formatManWon(p.target_monthly_living)} - (국민 ${formatManWon(npsReal)} + 퇴직 ${formatManWon(irpReal)} + 개인 ${formatManWon(privReal)}) = ${finalShortfall > 0 ? `월 ${formatManWon(finalShortfall)} 부족` : `부족 없음 (월 ${formatManWon(surplus)} 여유)`}</code>
+      <p><b>② 목표 100% 채우기 위한 추가 저축액 계산 원리:</b> 위 최종 부족분(${formatManWon(finalShortfall)})을 은퇴 후 ${extra.privYears}년 동안 세후(94.5%)로 메우기 위해, 남은 ${m.years_to_retire}년 동안 연 ${p.annual_return_rate}% 복리(물가 ${p.inflation_rate}% 반영)로 매달 추가로 더 넣어야 하는 금액입니다.</p>
+      <code>${extraNeeded > 0 ? `최종 부족 월 ${formatManWon(finalShortfall)} ÷ 94.5% (${extra.privYears}년 인출) → ${m.years_to_retire}년 적립(연 ${p.annual_return_rate}%) 역산 = 현재보다 월 ${formatManWon(extraNeeded)} 더 저축` : "현재 설정한 국민연금 + 퇴직연금 + 개인연금만으로 목표 생활비 100%를 달성합니다."}</code>
     `;
   }
 
