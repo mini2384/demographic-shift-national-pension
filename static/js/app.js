@@ -629,7 +629,6 @@ function updateLiveCompareAndCharts() {
 
   const compareList = [npsOnlySc, customSc, ...extraScenarios];
   renderTimelineChart(customSc, npsDisplay, npsStartAge);
-  renderDepletionChart();
   renderPensionGuide();
 }
 
