@@ -241,6 +241,52 @@
       </div>
 
       <div id="results-area" class="hidden">
+        <!-- 오른쪽 상단: 은퇴 연금 요약 히어로 카드 + 3대 연금 카드 (주택연금 제외) -->
+        <section class="pension-overview-wrap" aria-label="은퇴 연금 한눈에 보기">
+          <div class="pension-hero-card">
+            <div class="pension-hero-kpis">
+              <div class="hero-kpi">
+                <span class="hero-kpi-label">은퇴 직후 월수령액</span>
+                <strong id="hero-retire-monthly" class="hero-kpi-val">-</strong>
+                <small id="hero-retire-sub" class="hero-kpi-sub">-</small>
+              </div>
+              <div class="hero-kpi">
+                <span class="hero-kpi-label">최대 월수령액 (피크)</span>
+                <strong id="hero-peak-monthly" class="hero-kpi-val">-</strong>
+                <small id="hero-peak-sub" class="hero-kpi-sub">모든 연금 개시 후</small>
+              </div>
+              <div class="hero-kpi">
+                <span class="hero-kpi-label">평생 총 수령액 (세후)</span>
+                <strong id="hero-lifetime-total" class="hero-kpi-val">-</strong>
+                <small id="hero-lifetime-sub" class="hero-kpi-sub">-</small>
+              </div>
+            </div>
+
+            <div id="hero-gap-alert" class="hero-gap-alert">
+              <strong id="hero-gap-title">-</strong>
+              <p id="hero-gap-desc">-</p>
+            </div>
+          </div>
+
+          <div class="pillar-cards-grid">
+            <article class="pillar-card pillar-nps">
+              <span class="pillar-name">국민연금</span>
+              <strong id="pillar-nps-val" class="pillar-val">-</strong>
+              <small id="pillar-nps-sub" class="pillar-sub">65세 개시</small>
+            </article>
+            <article class="pillar-card pillar-irp">
+              <span class="pillar-name">퇴직연금 (IRP)</span>
+              <strong id="pillar-irp-val" class="pillar-val">-</strong>
+              <small id="pillar-irp-sub" class="pillar-sub">-</small>
+            </article>
+            <article class="pillar-card pillar-private">
+              <span class="pillar-name">개인연금 (연금저축)</span>
+              <strong id="pillar-priv-val" class="pillar-val">-</strong>
+              <small id="pillar-priv-sub" class="pillar-sub">-</small>
+            </article>
+          </div>
+        </section>
+
         <!-- 핵심 지표 카드 4종 -->
         <div class="metrics-grid">
           <article class="metric-card">

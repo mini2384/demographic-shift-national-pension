@@ -411,6 +411,45 @@ function updateLiveCompareAndCharts() {
   document.getElementById("split-total-val").textContent = formatWon(totalDisplay);
   document.getElementById("split-total-cov").textContent = `목표 생활비 충족률 ${covDisplay}%`;
 
+  // 오른쪽 상단 히어로 요약 카드 & 3대 연금 카드(주택연금 제외) 업데이트
+  const npsStartAge = p.pension_type.includes("조기") ? 60 : 65;
+  const retireAge = p.retirement_age;
+  const endAge = Math.round(retireAge + m.life_expectancy_years);
+  const retireImmediateMonthly = retireAge < npsStartAge ? privDisplay : (npsDisplay + privDisplay);
+  const peakMonthly = npsDisplay + privDisplay;
+  const npsMonths = Math.max(0, endAge - Math.max(retireAge, npsStartAge)) * 12;
+  const lifetimeTotal = (npsDisplay * npsMonths) + (privDisplay * m.retire_months);
+
+  document.getElementById("hero-retire-monthly").textContent = formatManWon(retireImmediateMonthly);
+  document.getElementById("hero-retire-sub").textContent = `${retireAge}세 시점`;
+  document.getElementById("hero-peak-monthly").textContent = formatManWon(peakMonthly);
+  document.getElementById("hero-lifetime-total").textContent = `${(lifetimeTotal / 100000000).toFixed(1)}억 원`;
+  document.getElementById("hero-lifetime-sub").textContent = `~${endAge}세 누적 (${valueMode === "real" ? "실질" : "명목"})`;
+
+  const gapYears = Math.max(0, npsStartAge - retireAge);
+  const gapTitleEl = document.getElementById("hero-gap-title");
+  const gapDescEl = document.getElementById("hero-gap-desc");
+  if (gapYears > 0) {
+    const gapDeficit = Math.max(0, targetDisplay - privDisplay) * gapYears * 12;
+    gapTitleEl.textContent = `⚠️ 소득공백기 ${gapYears}년 발생`;
+    gapDescEl.textContent = `은퇴 ${retireAge}세 ~ 국민연금 개시 ${npsStartAge}세 사이. 예상 부족 자금 약 ${(gapDeficit / 100000000).toFixed(1)}억 원`;
+  } else {
+    gapTitleEl.textContent = `✅ 소득공백기 없음 (${retireAge}세 은퇴 · 국민연금 동시 개시)`;
+    gapDescEl.textContent = `은퇴 직후부터 국민연금과 개인연금을 함께 수령합니다. (기대여명 ${m.life_expectancy_years}년 기준)`;
+  }
+
+  // 3대 연금 카드 (국민연금, 퇴직연금 IRP 1/3, 개인연금 연금저축 2/3 — 주택연금 제외)
+  const irpMonthly = Math.round(privDisplay / 3);
+  const pensionSavingsMonthly = privDisplay - irpMonthly;
+  const retireYearsRounded = Math.round(m.life_expectancy_years);
+
+  document.getElementById("pillar-nps-val").textContent = formatManWon(npsDisplay);
+  document.getElementById("pillar-nps-sub").textContent = `${npsStartAge}세 개시`;
+  document.getElementById("pillar-irp-val").textContent = formatManWon(irpMonthly);
+  document.getElementById("pillar-irp-sub").textContent = irpMonthly > 0 ? `${retireYearsRounded}년 분할 (IRP 비중 1/3)` : "미사용";
+  document.getElementById("pillar-priv-val").textContent = formatManWon(pensionSavingsMonthly);
+  document.getElementById("pillar-priv-sub").textContent = pensionSavingsMonthly > 0 ? `${retireYearsRounded}년 분할 (연금저축 2/3)` : "미사용";
+
   // 기준 시나리오들도 현재 슬라이더 수익률·물가 반영
   const liveBenchmarks = latestResult.scenarios.map((s) => {
     const recalculated = calcClientScenario(s.monthly_add);
