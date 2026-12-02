@@ -312,12 +312,12 @@ def run_simulation(params: dict) -> dict:
             fv_factor = float(accum_months)
         required_monthly_for_100pct = round((pv_needed_real * inflation_factor) / fv_factor / 10_000) * 10_000
 
-    # 4) 의미 있는 기준 시나리오 구성
+    # 4) 의미 있는 기준 시나리오 구성 (세액공제 관련 항목 제외)
     scenario_specs = [
         ("국민연금 단독", 0, "추가 납입 없음"),
         ("가벼운 시작 (월 15만)", 150_000, "구독료·외식 절약 수준"),
-        ("세액공제 50% (월 37.5만)", 375_000, "연 450만 원 납입"),
-        ("세액공제 최대 (월 75만)", 750_000, "연 900만 원 한도 100%"),
+        ("든든한 적립 (월 30만)", 300_000, "가장 많이 선택하는 구간"),
+        ("적극적 준비 (월 50만)", 500_000, "여유 있는 노후 대비"),
     ]
     if required_monthly_for_100pct > 0:
         scenario_specs.append((

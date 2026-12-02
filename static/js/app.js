@@ -16,7 +16,7 @@ const themeLabel = document.getElementById("theme-label");
 
 let latestResult = null;
 let isSubmitting = false;
-let selectedDepletionMonthlyAdd = 375000;
+let selectedDepletionMonthlyAdd = 300000;
 let valueMode = "real"; // "real" (물가반영 실질가치, 기본) | "nominal" (명목가치)
 
 const targetLivingInput = document.getElementById("target_monthly_living");
