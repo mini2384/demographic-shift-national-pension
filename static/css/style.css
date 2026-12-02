@@ -1978,6 +1978,10 @@ th {
   background: #f59e0b;
 }
 
+.tl-box.tl-target {
+  background: #ef4444;
+}
+
 .timeline-svg-wrap {
   position: relative;
   width: 100%;

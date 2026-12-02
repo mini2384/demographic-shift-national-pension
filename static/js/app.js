@@ -656,11 +656,11 @@ function updateLiveCompareAndCharts() {
     .map((s) => ({ ...s, ...calcClientScenario(s.monthly_add), label: s.label, isCustom: false }));
 
   const compareList = [npsOnlySc, customSc, ...extraScenarios];
-  renderTimelineChart(customSc, npsDisplay, npsStartAge);
+  renderTimelineChart(customSc, npsDisplay, npsStartAge, targetDisplay);
   renderPensionGuide();
 }
 
-function renderTimelineChart(customSc, npsDisplay, npsStartAge) {
+function renderTimelineChart(customSc, npsDisplay, npsStartAge, targetDisplay) {
   const svg = document.getElementById("timeline-svg");
   if (!svg || !latestResult) return;
 
@@ -683,7 +683,7 @@ function renderTimelineChart(customSc, npsDisplay, npsStartAge) {
     timeline.push({ age, nps, irp, priv, total: nps + irp + priv });
   }
 
-  const maxVal = Math.max(1_000_000, ...timeline.map((t) => t.total)) * 1.12;
+  const maxVal = Math.max(1_000_000, targetDisplay || 0, ...timeline.map((t) => t.total)) * 1.12;
   const W = 740;
   const H = 280;
   const padL = 60;
@@ -729,6 +729,14 @@ function renderTimelineChart(customSc, npsDisplay, npsStartAge) {
   setLeg("tl-leg-nps", npsDisplay);
   setLeg("tl-leg-irp", extra.irpMode === "lumpsum" ? 0 : irpMonthly);
   setLeg("tl-leg-priv", privMonthly);
+  setLeg("tl-leg-target", targetDisplay);
+
+  // 희망 노후 생활비 기준선 (합계액에 포함되지 않음)
+  const targetY = yPos(targetDisplay).toFixed(1);
+  const targetLineSvg = `
+    <line x1="${padL}" y1="${targetY}" x2="${W - padR}" y2="${targetY}" stroke="#ef4444" stroke-width="2" stroke-dasharray="7 4" />
+    <text x="${W - padR - 4}" y="${(Number(targetY) - 6).toFixed(1)}" fill="#ef4444" font-size="11" font-weight="800" text-anchor="end">희망 생활비 ${Math.round(targetDisplay / 10000).toLocaleString("ko-KR")}만</text>
+  `;
 
   // 그래프 선 위에 직접 금액 라벨 표시 (최대 합계, 국민연금, 퇴직연금, 개인연금)
   const valueAnnotations = [];
@@ -759,6 +767,7 @@ function renderTimelineChart(customSc, npsDisplay, npsStartAge) {
 
   svg.innerHTML = `
     ${gridLines}
+    ${targetLineSvg}
     <path d="${makePath("nps")}" fill="none" stroke="#10b981" stroke-width="2.2" stroke-dasharray="5 4" />
     <path d="${makePath("irp")}" fill="none" stroke="#3b82f6" stroke-width="2.2" stroke-dasharray="5 4" />
     <path d="${makePath("priv")}" fill="none" stroke="#f59e0b" stroke-width="2.2" stroke-dasharray="5 4" />
@@ -781,7 +790,8 @@ function renderTimelineChart(customSc, npsDisplay, npsStartAge) {
         전체 합계: <b>${formatManWon(pt.total)}</b><br />
         국민연금: ${formatManWon(pt.nps)}<br />
         퇴직연금(IRP): ${formatManWon(pt.irp)}<br />
-        개인연금: ${formatManWon(pt.priv)}
+        개인연금: ${formatManWon(pt.priv)}<br />
+        <span style="color:#ef4444;">희망 생활비(기준): ${formatManWon(targetDisplay)}</span>
       `;
       tooltip.classList.remove("hidden");
     };
