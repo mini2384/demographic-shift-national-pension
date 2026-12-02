@@ -304,7 +304,7 @@ function setLoading(loading) {
       void loadingTipText.offsetWidth; // reflow to restart fade
       loadingTipText.style.animation = "";
       loadingTipText.textContent = APP_USAGE_TIPS[tipIndex];
-    }, 1800);
+    }, 10000);
   } else if (tipIntervalId) {
     clearInterval(tipIntervalId);
     tipIntervalId = null;
