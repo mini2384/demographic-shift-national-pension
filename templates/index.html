@@ -36,6 +36,7 @@
   </header>
 
   <main class="container main-grid">
+    <div class="left-column">
     <!-- 입력 폼 카드 -->
     <section class="card form-card" aria-labelledby="form-title">
       <h2 id="form-title">1. 나의 노후 조건 입력</h2>
@@ -294,6 +295,38 @@
       </form>
     </section>
 
+    <!-- 왼쪽 1번 아래: 기타정보 보기 토글 & 핵심 지표 카드 4종 -->
+    <div class="extra-info-wrap">
+      <button type="button" id="extra-info-toggle" class="btn-secondary extra-info-btn" aria-expanded="false">
+        📊 기타정보 보기 ▾
+      </button>
+      <div id="extra-info-panel" class="extra-info-panel hidden">
+        <div class="metrics-grid">
+          <article class="metric-card">
+            <span class="metric-label">국민연금 월평균 수령액</span>
+            <strong class="metric-value" id="m-nps-monthly">-</strong>
+            <span class="metric-sub" id="m-nps-type">시뮬레이션 실행 후 표시</span>
+          </article>
+          <article class="metric-card">
+            <span class="metric-label">국민연금 단독 생활비 충족률</span>
+            <strong class="metric-value" id="m-nps-coverage">-</strong>
+            <span class="metric-sub" id="m-monthly-shortfall">-</span>
+          </article>
+          <article class="metric-card">
+            <span class="metric-label">은퇴 후 기대여명 (인출기간)</span>
+            <strong class="metric-value" id="m-life-exp">-</strong>
+            <span class="metric-sub" id="m-accum-years">-</span>
+          </article>
+          <article class="metric-card highlight">
+            <span class="metric-label">기대여명 기준 총 부족 자금</span>
+            <strong class="metric-value" id="m-total-shortfall">-</strong>
+            <span class="metric-sub" id="m-future-shortfall">-</span>
+          </article>
+        </div>
+      </div>
+    </div>
+    </div>
+
     <!-- 결과 영역 -->
     <section class="results-column">
       <div id="empty-state" class="card empty-state">
@@ -378,30 +411,6 @@
             </article>
           </div>
         </section>
-
-        <!-- 핵심 지표 카드 4종 -->
-        <div class="metrics-grid">
-          <article class="metric-card">
-            <span class="metric-label">국민연금 월평균 수령액</span>
-            <strong class="metric-value" id="m-nps-monthly">-</strong>
-            <span class="metric-sub" id="m-nps-type">-</span>
-          </article>
-          <article class="metric-card">
-            <span class="metric-label">국민연금 단독 생활비 충족률</span>
-            <strong class="metric-value" id="m-nps-coverage">-</strong>
-            <span class="metric-sub" id="m-monthly-shortfall">-</span>
-          </article>
-          <article class="metric-card">
-            <span class="metric-label">은퇴 후 기대여명 (인출기간)</span>
-            <strong class="metric-value" id="m-life-exp">-</strong>
-            <span class="metric-sub" id="m-accum-years">-</span>
-          </article>
-          <article class="metric-card highlight">
-            <span class="metric-label">기대여명 기준 총 부족 자금</span>
-            <strong class="metric-value" id="m-total-shortfall">-</strong>
-            <span class="metric-sub" id="m-future-shortfall">-</span>
-          </article>
-        </div>
 
         <!-- 예상 자산 고갈 시점 대형 요약 배너 (표시 가치 기준 바로 위) -->
         <section id="top-depletion-banner" class="card top-depletion-banner" aria-live="polite">

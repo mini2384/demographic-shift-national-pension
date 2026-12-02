@@ -132,6 +132,18 @@ themeToggleBtn.addEventListener("click", () => {
   if (latestResult) updateLiveCompareAndCharts();
 });
 
+// 기타정보 보기 토글 (왼쪽 1번 아래 4종 핵심 지표)
+const extraInfoToggle = document.getElementById("extra-info-toggle");
+const extraInfoPanel = document.getElementById("extra-info-panel");
+if (extraInfoToggle && extraInfoPanel) {
+  extraInfoToggle.addEventListener("click", () => {
+    const willOpen = extraInfoPanel.classList.contains("hidden");
+    extraInfoPanel.classList.toggle("hidden", !willOpen);
+    extraInfoToggle.setAttribute("aria-expanded", willOpen ? "true" : "false");
+    extraInfoToggle.textContent = willOpen ? "📊 기타정보 접기 ▴" : "📊 기타정보 보기 ▾";
+  });
+}
+
 // ---------------------------------------------------------------------------
 // 2. 원자료 바로가기 키보드 단축키 (Alt + 1 ~ 2)
 // ---------------------------------------------------------------------------
