@@ -535,13 +535,11 @@ function updateLiveCompareAndCharts() {
   const retireAge = p.retirement_age;
   const endAge = Math.round(retireAge + m.life_expectancy_years);
   const retireImmediateMonthly = retireAge < npsStartAge ? privDisplay : (npsDisplay + privDisplay);
-  const peakMonthly = npsDisplay + privDisplay;
   const npsMonths = Math.max(0, endAge - Math.max(retireAge, npsStartAge)) * 12;
   const lifetimeTotal = (npsDisplay * npsMonths) + (privDisplay * m.retire_months);
 
   document.getElementById("hero-retire-monthly").textContent = formatManWon(retireImmediateMonthly);
   document.getElementById("hero-retire-sub").textContent = `${retireAge}세 시점`;
-  document.getElementById("hero-peak-monthly").textContent = formatManWon(peakMonthly);
   document.getElementById("hero-lifetime-total").textContent = `${(lifetimeTotal / 100000000).toFixed(1)}억 원`;
   document.getElementById("hero-lifetime-sub").textContent = `~${endAge}세 누적 (${valueMode === "real" ? "실질" : "명목"})`;
 
