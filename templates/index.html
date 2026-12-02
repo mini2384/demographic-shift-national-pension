@@ -7,31 +7,26 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
 </head>
 <body>
-  <header class="hero">
-    <div class="container hero-inner">
-      <div class="hero-top">
-        <div class="badge">원자료 기반 연금 시뮬레이션</div>
+  <header class="hero hero-with-banner">
+    <div class="container">
+      <div class="hero-banner-wrap">
+        <img src="{{ url_for('static', filename='img/hero-banner.webp') }}" alt="청년 노후 연금 비교 시뮬레이터 — 국민연금공단 지급통계와 통계청 생명표 바탕" class="hero-banner-img" />
+      </div>
+      <div class="hero-toolbar">
+        <nav class="source-shortcuts" aria-label="원자료 출처 바로가기">
+          <span class="shortcut-title">원자료 바로가기:</span>
+          <a href="https://www.nps.or.kr" target="_blank" rel="noopener noreferrer" class="shortcut-pill" data-shortcut="1" title="단축키 Alt+1">
+            국민연금공단 <kbd>Alt+1</kbd>
+          </a>
+          <a href="https://kosis.kr" target="_blank" rel="noopener noreferrer" class="shortcut-pill" data-shortcut="2" title="단축키 Alt+2">
+            통계청 KOSIS 생명표 <kbd>Alt+2</kbd>
+          </a>
+        </nav>
         <button type="button" id="theme-toggle" class="theme-toggle" aria-label="다크모드 전환">
           <span id="theme-icon">🌙</span>
           <span id="theme-label">다크모드</span>
         </button>
       </div>
-      <h1>청년 노후 연금 비교 시뮬레이터</h1>
-      <p class="subtitle">
-        국민연금공단 <strong>{{ nps_meta.latest_period }}</strong> 지급통계와 통계청 <strong>생명표(2024)</strong>를 바탕으로<br />
-        국민연금 단독 수령 vs 개인연금(연금저축·IRP) 추가 납입 효과를 한눈에 비교합니다.
-      </p>
-
-      <!-- 원자료 출처 바로가기 키 -->
-      <nav class="source-shortcuts" aria-label="원자료 출처 바로가기">
-        <span class="shortcut-title">원자료 바로가기:</span>
-        <a href="https://www.nps.or.kr" target="_blank" rel="noopener noreferrer" class="shortcut-pill" data-shortcut="1" title="단축키 Alt+1">
-          국민연금공단 <kbd>Alt+1</kbd>
-        </a>
-        <a href="https://kosis.kr" target="_blank" rel="noopener noreferrer" class="shortcut-pill" data-shortcut="2" title="단축키 Alt+2">
-          통계청 KOSIS 생명표 <kbd>Alt+2</kbd>
-        </a>
-      </nav>
     </div>
   </header>
 
