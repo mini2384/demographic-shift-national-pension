@@ -159,14 +159,24 @@
           </div>
 
           <div class="form-group">
-            <label for="pension_type">예상 국민연금 수급 유형 (원자료 매칭)</label>
-            <select id="pension_type" name="pension_type">
-              {% for pt in pension_types %}
-                <option value="{{ pt.name }}" {% if pt.name == '완전노령연금' %}selected{% endif %}>
-                  {{ pt.name }} (월평균 {{ "{:,}".format(pt.avg_monthly) }}원) — {{ pt.description }}
-                </option>
+            <div class="dial-header">
+              <label for="custom_nps_monthly">예상 국민연금 월 수령액</label>
+              <span id="nps-amount-badge" class="dial-badge">완전노령연금</span>
+            </div>
+            <div class="input-unit-row">
+              <input type="number" id="custom_nps_monthly" name="custom_nps_monthly" min="0" max="10000000" step="10000" value="{{ NPS_DEFAULT_VAL if false else (pension_types | selectattr('name', 'equalto', '완전노령연금') | list | first).avg_monthly }}" required />
+              <span class="unit-label">원</span>
+            </div>
+            <input type="range" id="custom_nps_dial" class="living-dial" min="0" max="3000000" step="10000" value="{{ (pension_types | selectattr('name', 'equalto', '완전노령연금') | list | first).avg_monthly }}" aria-label="예상 국민연금 월 수령액 다이얼" />
+            <input type="hidden" id="pension_type" name="pension_type" value="완전노령연금" />
+            <div class="preset-buttons" role="group" aria-label="원자료 기준 빠른 채우기">
+              {% for pt in pension_types if pt.name in ['완전노령연금', '조기노령연금', '감액노령연금', '전체 평균'] %}
+                <button type="button" class="nps-preset-btn {% if pt.name == '완전노령연금' %}active{% endif %}" data-type="{{ pt.name }}" data-amount="{{ pt.avg_monthly }}">
+                  {{ pt.name.replace('노령연금', '') }} ({{ "{:,}".format((pt.avg_monthly / 10000) | round | int) }}만)
+                </button>
               {% endfor %}
-            </select>
+            </div>
+            <small>직접 숫자를 입력하거나 원자료 평균 버튼으로 바로 채울 수 있어요.</small>
           </div>
 
           <div class="form-group">

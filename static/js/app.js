@@ -282,7 +282,54 @@ document.querySelectorAll(".irp-mode-btn").forEach((btn) => {
 const npsMonthsSlider = document.getElementById("nps_months_slider");
 const npsMonthsInput = document.getElementById("nps_months_input");
 const npsMonthsDisplay = document.getElementById("nps-months-display");
-const pensionTypeSelect = document.getElementById("pension_type");
+const pensionTypeInput = document.getElementById("pension_type");
+const customNpsInput = document.getElementById("custom_nps_monthly");
+const customNpsDial = document.getElementById("custom_nps_dial");
+const npsAmountBadge = document.getElementById("nps-amount-badge");
+
+function applyNpsPreset(typeName, amount) {
+  if (customNpsInput) customNpsInput.value = amount;
+  if (customNpsDial) customNpsDial.value = Math.min(3000000, amount);
+  if (pensionTypeInput) pensionTypeInput.value = typeName;
+  if (npsAmountBadge) npsAmountBadge.textContent = typeName;
+  document.querySelectorAll(".nps-preset-btn").forEach((b) => {
+    b.classList.toggle("active", b.dataset.type === typeName);
+  });
+  handleCustomNpsChange(amount, false);
+}
+
+function handleCustomNpsChange(val, markManual = true) {
+  const amount = Math.max(0, Number(val) || 0);
+  if (markManual) {
+    if (npsAmountBadge) npsAmountBadge.textContent = "직접 입력";
+    document.querySelectorAll(".nps-preset-btn").forEach((b) => b.classList.remove("active"));
+  }
+  if (latestResult) {
+    const m = latestResult.core_metrics;
+    m.nps_monthly = amount;
+    const target = latestResult.inputs.target_monthly_living;
+    m.nps_coverage_pct = Number(((amount / target) * 100).toFixed(1));
+    m.monthly_shortfall = Math.max(0, target - amount);
+    m.total_shortfall_today = Math.round(m.monthly_shortfall * m.retire_months);
+    const infFactor = Math.pow(1 + latestResult.inputs.inflation_rate / 100, m.years_to_retire);
+    m.future_nps_monthly = Math.round(amount * infFactor);
+    m.future_monthly_shortfall = Math.round(m.monthly_shortfall * infFactor);
+
+    document.getElementById("m-nps-coverage").textContent = `${m.nps_coverage_pct}%`;
+    document.getElementById("m-monthly-shortfall").textContent = `매월 ${formatWon(m.monthly_shortfall)} 부족`;
+    document.getElementById("m-total-shortfall").textContent = formatWon(m.total_shortfall_today);
+    document.getElementById("m-future-shortfall").textContent = `물가반영 은퇴시점 월 부족분 ${formatWon(m.future_monthly_shortfall)}`;
+    updateLiveCompareAndCharts();
+  }
+}
+
+bindDialPair("custom_nps_dial", "custom_nps_monthly", null, (v) => `${v}`, (v) => handleCustomNpsChange(v, true));
+
+document.querySelectorAll(".nps-preset-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    applyNpsPreset(btn.dataset.type, Number(btn.dataset.amount));
+  });
+});
 
 function syncNpsMonths(months) {
   const clamped = Math.min(480, Math.max(120, Number(months) || 240));
@@ -290,8 +337,10 @@ function syncNpsMonths(months) {
   if (npsMonthsInput) npsMonthsInput.value = clamped;
   if (npsMonthsDisplay) npsMonthsDisplay.textContent = `${Math.round(clamped / 12)}년 가입`;
   const activeMode = document.querySelector(".receive-mode-btn.active")?.dataset.mode || "normal";
-  if (activeMode !== "early" && pensionTypeSelect) {
-    pensionTypeSelect.value = clamped >= 240 ? "완전노령연금" : "감액노령연금";
+  if (activeMode !== "early") {
+    const targetType = clamped >= 240 ? "완전노령연금" : "감액노령연금";
+    const presetBtn = document.querySelector(`.nps-preset-btn[data-type="${targetType}"]`);
+    if (presetBtn) applyNpsPreset(targetType, Number(presetBtn.dataset.amount));
   }
 }
 
@@ -303,10 +352,13 @@ document.querySelectorAll(".receive-mode-btn").forEach((btn) => {
     document.querySelectorAll(".receive-mode-btn").forEach((b) => b.classList.remove("active"));
     btn.classList.add("active");
     if (btn.dataset.mode === "early") {
-      pensionTypeSelect.value = "조기노령연금";
+      const presetBtn = document.querySelector('.nps-preset-btn[data-type="조기노령연금"]');
+      if (presetBtn) applyNpsPreset("조기노령연금", Number(presetBtn.dataset.amount));
     } else {
       const months = Number(npsMonthsSlider?.value || 240);
-      pensionTypeSelect.value = months >= 240 ? "완전노령연금" : "감액노령연금";
+      const targetType = months >= 240 ? "완전노령연금" : "감액노령연금";
+      const presetBtn = document.querySelector(`.nps-preset-btn[data-type="${targetType}"]`);
+      if (presetBtn) applyNpsPreset(targetType, Number(presetBtn.dataset.amount));
     }
   });
 });
@@ -1098,6 +1150,7 @@ form.addEventListener("submit", async (e) => {
     retirement_age: Number(document.getElementById("retirement_age").value),
     gender: document.getElementById("gender").value,
     pension_type: document.getElementById("pension_type").value,
+    custom_nps_monthly: Number(document.getElementById("custom_nps_monthly").value || 0),
     target_monthly_living: Number(document.getElementById("target_monthly_living").value),
     salary_bracket: "5500_under",
     explanation_level: "intermediate",

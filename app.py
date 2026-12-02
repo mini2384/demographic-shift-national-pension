@@ -183,11 +183,15 @@ def validate_inputs(payload: dict) -> tuple[dict | None, str | None]:
         annual_return_rate = float(payload.get("annual_return_rate", 4.5))
         inflation_rate = float(payload.get("inflation_rate", 2.0))
         custom_monthly_add = int(payload.get("custom_monthly_add", 0) or 0)
+        raw_nps_custom = payload.get("custom_nps_monthly", None)
+        custom_nps_monthly = int(raw_nps_custom) if raw_nps_custom is not None and str(raw_nps_custom).strip() != "" else None
     except (TypeError, ValueError):
         return None, "나이, 생활비, 수익률 등 숫자 입력칸에 올바른 숫자를 입력해 주세요."
 
     gender = str(payload.get("gender", "전체")).strip()
     pension_type = str(payload.get("pension_type", "완전노령연금")).strip()
+    if pension_type not in NPS_DATA["records"]:
+        pension_type = "완전노령연금"
     salary_bracket = str(payload.get("salary_bracket", "5500_under")).strip()
     explanation_level = str(payload.get("explanation_level", "intermediate")).strip()
 
@@ -197,8 +201,8 @@ def validate_inputs(payload: dict) -> tuple[dict | None, str | None]:
         return None, "은퇴 희망 나이는 현재 나이보다 크고 80세 이하로 입력해 주세요."
     if gender not in ("전체", "남자", "여자"):
         return None, "성별 기준은 전체, 남자, 여자 중 하나를 선택해 주세요."
-    if pension_type not in NPS_DATA["records"]:
-        return None, f"선택하신 국민연금 유형('{pension_type}')을 원자료에서 찾을 수 없습니다."
+    if custom_nps_monthly is not None and not (0 <= custom_nps_monthly <= 10_000_000):
+        return None, "예상 국민연금 월 수령액은 0원 이상 1,000만 원 이하로 입력해 주세요."
     if not (500_000 <= target_monthly_living <= 30_000_000):
         return None, "희망 노후 월 생활비는 50만 원 이상 3,000만 원 이하로 입력해 주세요."
     if salary_bracket not in ("5500_under", "5500_over"):
@@ -217,6 +221,7 @@ def validate_inputs(payload: dict) -> tuple[dict | None, str | None]:
         "retirement_age": retirement_age,
         "gender": gender,
         "pension_type": pension_type,
+        "custom_nps_monthly": custom_nps_monthly,
         "target_monthly_living": target_monthly_living,
         "salary_bracket": salary_bracket,
         "explanation_level": explanation_level,
@@ -261,9 +266,9 @@ def run_simulation(params: dict) -> dict:
     annual_return = params["annual_return_rate"] / 100.0
     inflation = params["inflation_rate"] / 100.0
 
-    # 1) 국민연금 원자료 수령액
+    # 1) 국민연금 수령액 (직접 입력 우선, 미입력 시 원자료 기준)
     nps_record = NPS_DATA["records"][pension_type]
-    nps_monthly = nps_record["avg_monthly"]
+    nps_monthly = params["custom_nps_monthly"] if params["custom_nps_monthly"] is not None else nps_record["avg_monthly"]
     nps_coverage_pct = round((nps_monthly / target_living) * 100, 1)
     monthly_shortfall = max(0, target_living - nps_monthly)
 
