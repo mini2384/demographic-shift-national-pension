@@ -620,27 +620,27 @@ function updateLiveCompareAndCharts() {
   document.getElementById("pillar-nps-val").textContent = formatManWon(npsDisplay);
   if (valueMode === "real") {
     document.getElementById("pillar-nps-sub").textContent = isPresetNps
-      ? `???(${v.nps_latest_period}): ${v.nps_type_avg_formula}`
-      : `???? ? ${formatWon(npsReal)} (??? ???? ${formatWon(v.nps_overall_avg)})`;
+      ? `원자료(${v.nps_latest_period}): ${v.nps_type_avg_formula}`
+      : `직접입력 월 ${formatWon(npsReal)} (원자료 전체평균 ${formatWon(v.nps_overall_avg)})`;
   } else {
     document.getElementById("pillar-nps-sub").textContent =
-      `??? ${formatWon(npsReal)} ? (1+${p.inflation_rate}%)^${m.years_to_retire}? = ${formatWon(npsNom)}`;
+      `원자료 ${formatWon(npsReal)} × (1+${p.inflation_rate}%)^${m.years_to_retire}년 = ${formatWon(npsNom)}`;
   }
 
   const irpNestDisp = valueMode === "real" ? customSc.irp_nest_real : customSc.irp_nest_nom;
   document.getElementById("pillar-irp-val").textContent = formatManWon(irpMonthly);
   document.getElementById("pillar-irp-sub").textContent = extraCfg.irpMode === "lumpsum"
-    ? "??? ?? ??"
+    ? "일시금 수령 선택"
     : (irpMonthly > 0
-      ? `${formatManWon(extraCfg.irpBalance)} ? ? ${extraCfg.irpRate}% ??(${m.years_to_retire}?) = ${formatManWon(irpNestDisp)} ? ${extraCfg.irpYears}? ??(?? 94.5%)`
-      : "??? 0? (???? ??? ??)");
+      ? `${formatManWon(extraCfg.irpBalance)} × 연 ${extraCfg.irpRate}% 복리(${m.years_to_retire}년) = ${formatManWon(irpNestDisp)} → ${extraCfg.irpYears}년 분할(세후 94.5%)`
+      : "적립금 0원 (퇴직연금 탭에서 입력)");
 
   const privInitTotal = extraCfg.privBalance + extraCfg.insBalance;
   const privNestDisp = valueMode === "real" ? customSc.priv_nest_real : customSc.priv_nest_nom;
   document.getElementById("pillar-priv-val").textContent = formatManWon(pensionSavingsMonthly);
   document.getElementById("pillar-priv-sub").textContent = pensionSavingsMonthly > 0
-    ? `?? ${formatManWon(privInitTotal)} + ? ${formatManWon(sliderVal)}?${m.years_to_retire * 12}??(? ${p.annual_return_rate}% ??) = ${formatManWon(privNestDisp)} ? ${extraCfg.privYears}? ??(?? 94.5%)`
-    : "??? (???? ??? ??)";
+    ? `원금 ${formatManWon(privInitTotal)} + 월 ${formatManWon(sliderVal)}×${m.years_to_retire * 12}개월(연 ${p.annual_return_rate}% 복리) = ${formatManWon(privNestDisp)} → ${extraCfg.privYears}년 분할(세후 94.5%)`
+    : "미사용 (개인연금 탭에서 입력)";
 
   const npsOnlyRaw = latestResult.scenarios.find((s) => s.monthly_add === 0) || calcClientScenario(0);
   const npsOnlySc = { ...npsOnlyRaw, label: "국민연금 단독", isCustom: false };
