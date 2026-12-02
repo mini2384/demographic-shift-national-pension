@@ -211,6 +211,89 @@ function initPins() {
 
 initPins();
 
+// ---------------------------------------------------------------------------
+// 3-1. 입력 폼 4개 탭 전환 & 국민연금 가입월수/수령방식/초기화 연동
+// ---------------------------------------------------------------------------
+document.querySelectorAll(".form-tab").forEach((tab) => {
+  tab.addEventListener("click", () => {
+    const target = tab.dataset.tab;
+    document.querySelectorAll(".form-tab").forEach((t) => {
+      const active = t === tab;
+      t.classList.toggle("active", active);
+      t.setAttribute("aria-selected", active ? "true" : "false");
+    });
+    document.querySelectorAll(".tab-panel").forEach((panel) => {
+      panel.classList.toggle("hidden", panel.id !== `tab-${target}`);
+    });
+  });
+});
+
+const npsMonthsSlider = document.getElementById("nps_months_slider");
+const npsMonthsDisplay = document.getElementById("nps-months-display");
+const pensionTypeSelect = document.getElementById("pension_type");
+
+if (npsMonthsSlider) {
+  npsMonthsSlider.addEventListener("input", () => {
+    const months = Number(npsMonthsSlider.value);
+    const years = Math.round(months / 12);
+    npsMonthsDisplay.textContent = `${months}개월 (${years}년)`;
+    if (!pensionTypeSelect.disabled) {
+      const activeMode = document.querySelector(".receive-mode-btn.active")?.dataset.mode || "normal";
+      if (activeMode !== "early") {
+        pensionTypeSelect.value = months >= 240 ? "완전노령연금" : "감액노령연금";
+      }
+    }
+  });
+}
+
+document.querySelectorAll(".receive-mode-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".receive-mode-btn").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    if (!pensionTypeSelect.disabled) {
+      if (btn.dataset.mode === "early") {
+        pensionTypeSelect.value = "조기노령연금";
+      } else {
+        const months = Number(npsMonthsSlider?.value || 240);
+        pensionTypeSelect.value = months >= 240 ? "완전노령연금" : "감액노령연금";
+      }
+    }
+  });
+});
+
+const resetFormBtn = document.getElementById("reset-form-btn");
+if (resetFormBtn) {
+  resetFormBtn.addEventListener("click", () => {
+    const defaults = {
+      current_age: 28,
+      retirement_age: 65,
+      gender: "전체",
+      salary_bracket: "5500_under",
+      pension_type: "완전노령연금",
+      target_monthly_living: 2500000,
+      annual_return_rate: 4.5,
+      inflation_rate: 2.0,
+      custom_monthly_add: 0,
+    };
+    Object.entries(defaults).forEach(([id, val]) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      if ((el.tagName === "SELECT" && el.disabled) || (el.tagName === "INPUT" && el.readOnly)) {
+        return; // 고정된 항목은 유지
+      }
+      el.value = val;
+    });
+    if (npsMonthsSlider) {
+      npsMonthsSlider.value = 240;
+      npsMonthsDisplay.textContent = "240개월 (20년)";
+    }
+    syncLivingCostUI(document.getElementById("target_monthly_living").value, "input");
+    document.querySelectorAll(".rate-preset-btn").forEach((b) => {
+      b.classList.toggle("active", Number(b.dataset.rate) === Number(document.getElementById("annual_return_rate").value));
+    });
+  });
+}
+
 // 수익률 프리셋 버튼
 const annualReturnInput = document.getElementById("annual_return_rate");
 const inflationInput = document.getElementById("inflation_rate");
