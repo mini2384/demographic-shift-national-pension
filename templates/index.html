@@ -309,13 +309,29 @@
         <!-- 예상 자산 추이 및 고갈 시점 차트 -->
         <section class="card depletion-card">
           <div class="section-header">
-            <h2>3. 예상 자산 추이 및 고갈 시점 <span id="depletion-badge" class="depletion-badge">-</span></h2>
+            <h2>3. 예상 자산 추이 및 고갈 시점 비교 <span id="depletion-badge" class="depletion-badge">-</span></h2>
             <div id="depletion-scenario-tabs" class="scenario-tabs" role="tablist" aria-label="고갈 시점 비교 시나리오"></div>
+          </div>
+          <div class="depletion-compare-strip">
+            <div class="depletion-box nps-only">
+              <span>국민연금 단독 (개인연금 0원)</span>
+              <strong id="depletion-nps-only-val">-</strong>
+              <small id="depletion-nps-only-sub">-</small>
+            </div>
+            <div class="depletion-box with-private">
+              <span id="depletion-private-label">국민연금 + 개인연금 병행</span>
+              <strong id="depletion-private-val">-</strong>
+              <small id="depletion-private-sub">-</small>
+            </div>
           </div>
           <div class="chart-dial-bar">
             <label for="chart_living_dial">희망 월 생활비 실시간 조절:</label>
             <input type="range" id="chart_living_dial" class="living-dial" min="500000" max="10000000" step="100000" value="2500000" />
             <span id="chart-dial-value" class="dial-badge">250만 원</span>
+          </div>
+          <div class="depletion-legend">
+            <span><i class="legend-line solid-indigo"></i> 국민연금 + 개인연금 병행</span>
+            <span><i class="legend-line dashed-amber"></i> 국민연금 단독 (개인연금 0원)</span>
           </div>
           <div class="svg-wrap">
             <svg id="depletion-svg" viewBox="0 0 740 280" role="img" aria-label="연령별 예상 자산 추이 및 고갈 시점 그래프"></svg>

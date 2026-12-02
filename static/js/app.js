@@ -582,7 +582,7 @@ function computeDepletionCurve(currentAge, retirementAge, annualReturnPct, infla
         // 은퇴 후 인출액은 물가상승을 반영하여 명목 금액이 증가
         const withdrawNom = baseNetWithdraw * Math.pow(1 + inf, yearsPassed);
         balance = balance * (1 + rNomPayM) - withdrawNom;
-        if (depletionExactAge === null && prevBalance > 0 && balance <= 0) {
+        if (depletionExactAge === null && withdrawNom > 0 && balance <= 0 && (prevBalance > 0 || (age === retirementAge && m === 0))) {
           depletionExactAge = age + (m + 1) / 12;
         }
       }
@@ -623,7 +623,7 @@ function renderDepletionChart() {
   if (!latestResult) return;
   const p = latestResult.inputs;
   const npsMonthly = latestResult.core_metrics.nps_monthly;
-  const { points, depletionExactAge } = computeDepletionCurve(
+  const withPrivate = computeDepletionCurve(
     p.current_age,
     p.retirement_age,
     p.annual_return_rate,
@@ -632,6 +632,19 @@ function renderDepletionChart() {
     npsMonthly,
     p.target_monthly_living
   );
+  const npsOnly = computeDepletionCurve(
+    p.current_age,
+    p.retirement_age,
+    p.annual_return_rate,
+    p.inflation_rate,
+    0,
+    npsMonthly,
+    p.target_monthly_living
+  );
+
+  const points = withPrivate.points;
+  const depletionExactAge = withPrivate.depletionExactAge;
+  const npsOnlyDepletionAge = npsOnly.depletionExactAge;
 
   const badge = document.getElementById("depletion-badge");
   const topBanner = document.getElementById("top-depletion-banner");
@@ -639,25 +652,56 @@ function renderDepletionChart() {
   const topScenarioEl = document.getElementById("top-depletion-scenario");
   const topSubEl = document.getElementById("top-depletion-sub");
 
-  const scenarioLabel = `월 ${(selectedDepletionMonthlyAdd / 10000).toLocaleString("ko-KR")}만 원 추가 납입 기준`;
-  topScenarioEl.textContent = scenarioLabel;
+  // 비교 요약 박스 업데이트
+  const npsOnlyVal = document.getElementById("depletion-nps-only-val");
+  const npsOnlySub = document.getElementById("depletion-nps-only-sub");
+  const privLabel = document.getElementById("depletion-private-label");
+  const privVal = document.getElementById("depletion-private-val");
+  const privSub = document.getElementById("depletion-private-sub");
+
+  const scenarioLabel = `월 ${(selectedDepletionMonthlyAdd / 10000).toLocaleString("ko-KR")}만 원 추가 납입`;
+  topScenarioEl.textContent = `${scenarioLabel} 기준`;
+  privLabel.textContent = `국민연금 + 개인연금 (${scenarioLabel})`;
+
+  const shortfallMonth = Math.max(0, p.target_monthly_living - npsMonthly);
+  if (npsOnlyDepletionAge !== null) {
+    npsOnlyVal.textContent = `만 ${p.retirement_age}세 (은퇴 즉시 부족)`;
+    npsOnlySub.textContent = `개인연금 0원 시 매월 ${formatWon(shortfallMonth)}씩 적자 누적`;
+  } else {
+    npsOnlyVal.textContent = "고갈 없음 (부족분 0원)";
+    npsOnlySub.textContent = "국민연금만으로 희망 생활비 충족";
+  }
 
   if (depletionExactAge !== null) {
     const ageLabel = Math.round(depletionExactAge);
-    badge.textContent = `예상 고갈: ${ageLabel}세`;
+    const gainedYears = Math.max(0, ageLabel - p.retirement_age);
+    badge.textContent = `병행 시 ${ageLabel}세 고갈`;
     badge.classList.remove("safe");
+
+    privVal.textContent = `만 ${ageLabel}세 고갈 예상`;
+    privSub.textContent = npsOnlyDepletionAge !== null
+      ? `국민연금 단독 대비 노후 자금 +${gainedYears}년 연장`
+      : "100세 이전 고갈";
 
     topBanner.classList.remove("safe");
     topAgeEl.textContent = `만 ${ageLabel}세 고갈 예상`;
-    topSubEl.textContent = `희망 월 생활비 ${formatManWon(p.target_monthly_living)} 유지 시 (물가 연 ${p.inflation_rate}% 반영)`;
+    topSubEl.textContent = npsOnlyDepletionAge !== null
+      ? `국민연금 단독 시 ${p.retirement_age}세부터 부족 → 병행 시 ${ageLabel}세까지(+${gainedYears}년) 유지`
+      : `희망 월 생활비 ${formatManWon(p.target_monthly_living)} 유지 시 (물가 연 ${p.inflation_rate}% 반영)`;
   } else {
     const endBal = points[points.length - 1].balance;
-    badge.textContent = `100세까지 유지 (잔액 ${formatAxisEok(endBal)})`;
+    const gainedYears = 100 - p.retirement_age;
+    badge.textContent = `병행 시 100세까지 유지`;
     badge.classList.add("safe");
+
+    privVal.textContent = `100세까지 고갈 없음`;
+    privSub.textContent = `만 100세 예상 잔액 ${formatAxisEok(endBal)} (${valueMode === "real" ? "실질" : "명목"})`;
 
     topBanner.classList.add("safe");
     topAgeEl.textContent = `100세까지 고갈 없음`;
-    topSubEl.textContent = `만 100세 시점 예상 잔액 ${formatAxisEok(endBal)} (${valueMode === "real" ? "실질가치" : "명목가치"} 기준)`;
+    topSubEl.textContent = npsOnlyDepletionAge !== null
+      ? `국민연금 단독 시 ${p.retirement_age}세부터 부족 → 병행 시 100세까지(+${gainedYears}년 이상) 유지 (잔액 ${formatAxisEok(endBal)})`
+      : `만 100세 시점 예상 잔액 ${formatAxisEok(endBal)} (${valueMode === "real" ? "실질가치" : "명목가치"} 기준)`;
   }
 
   const svg = document.getElementById("depletion-svg");
@@ -672,9 +716,9 @@ function renderDepletionChart() {
 
   const balances = points.map((pt) => pt.balance);
   const maxBal = Math.max(10_000_000, ...balances) * 1.08;
-  const minBal = Math.min(0, ...balances);
+  const minBal = Math.min(0, ...balances, ...npsOnly.points.map((pt) => pt.balance));
   // 음수 영역이 너무 크지 않게 바닥 제한
-  const clampedMinBal = Math.max(minBal, -maxBal * 0.25);
+  const clampedMinBal = Math.max(minBal, -maxBal * 0.28);
 
   const xMin = points[0].age;
   const xMax = points[points.length - 1].age;
@@ -710,19 +754,31 @@ function renderDepletionChart() {
     })
     .join("");
 
-  // 라인 & 면적 패스
+  // 1) 국민연금 + 개인연금 병행 라인 & 면적 패스
   const linePts = points.map((pt) => `${xPos(pt.age).toFixed(1)},${yPos(pt.balance).toFixed(1)}`);
   const linePath = `M ${linePts.join(" L ")}`;
   const areaPath = `${linePath} L ${xPos(xMax).toFixed(1)},${zeroY.toFixed(1)} L ${xPos(xMin).toFixed(1)},${zeroY.toFixed(1)} Z`;
 
-  // 고갈 시점 마커
+  // 2) 국민연금 단독 라인 패스 (점선)
+  const npsPts = npsOnly.points.map((pt) => `${xPos(pt.age).toFixed(1)},${yPos(pt.balance).toFixed(1)}`);
+  const npsPath = `M ${npsPts.join(" L ")}`;
+
+  // 고갈 시점 마커 (병행 + 단독)
   let depletionMarker = "";
   if (depletionExactAge !== null && depletionExactAge <= xMax) {
     const dx = xPos(depletionExactAge);
-    const labelX = Math.min(W - padR - 45, Math.max(padL + 45, dx));
-    depletionMarker = `
+    const labelX = Math.min(W - padR - 48, Math.max(padL + 48, dx));
+    depletionMarker += `
       <circle cx="${dx.toFixed(1)}" cy="${zeroY.toFixed(1)}" r="6" fill="#ef4444" stroke="#ffffff" stroke-width="2" />
-      <text x="${labelX.toFixed(1)}" y="${(zeroY - 13).toFixed(1)}" fill="#f87171" font-size="12" font-weight="700" text-anchor="middle">고갈 (${Math.round(depletionExactAge)}세)</text>
+      <text x="${labelX.toFixed(1)}" y="${(zeroY - 13).toFixed(1)}" fill="#f87171" font-size="12" font-weight="700" text-anchor="middle">병행 고갈 (${Math.round(depletionExactAge)}세)</text>
+    `;
+  }
+  if (npsOnlyDepletionAge !== null && npsOnlyDepletionAge <= xMax) {
+    const nx = xPos(p.retirement_age);
+    const nLabelX = Math.min(W - padR - 55, Math.max(padL + 55, nx));
+    depletionMarker += `
+      <circle cx="${nx.toFixed(1)}" cy="${zeroY.toFixed(1)}" r="5" fill="#f59e0b" stroke="#ffffff" stroke-width="1.8" />
+      <text x="${nLabelX.toFixed(1)}" y="${(zeroY + 18).toFixed(1)}" fill="#fbbf24" font-size="11" font-weight="700" text-anchor="middle">단독 부족 (${p.retirement_age}세)</text>
     `;
   }
 
@@ -736,6 +792,7 @@ function renderDepletionChart() {
     ${gridLines}
     <line x1="${padL}" y1="${zeroY.toFixed(1)}" x2="${W - padR}" y2="${zeroY.toFixed(1)}" stroke="#475569" stroke-width="1.2" />
     <path d="${areaPath}" fill="url(#depletionGrad)" />
+    <path d="${npsPath}" fill="none" stroke="#f59e0b" stroke-width="2.4" stroke-dasharray="6 4" stroke-linejoin="round" />
     <path d="${linePath}" fill="none" stroke="#6d78ff" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
     ${depletionMarker}
     ${xLabels}
