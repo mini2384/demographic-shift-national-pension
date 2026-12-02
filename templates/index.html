@@ -41,6 +41,18 @@
     <section class="card form-card" aria-labelledby="form-title">
       <h2 id="form-title">1. 나의 노후 조건 입력</h2>
 
+      <!-- 가치 기준 전환 바 (실질 vs 명목) -->
+      <div class="value-mode-bar form-value-mode">
+        <div class="value-mode-info">
+          <strong>표시 가치 기준</strong>
+          <small id="value-mode-desc">물가상승률을 할인한 <strong>오늘의 구매력(실질가치)</strong> 기준으로 과대 평가를 방지합니다.</small>
+        </div>
+        <div class="value-mode-toggle" role="group" aria-label="가치 기준 선택">
+          <button type="button" class="mode-btn active" data-mode="real">실질가치 (물가반영)</button>
+          <button type="button" class="mode-btn" data-mode="nominal">명목가치 (미래화폐)</button>
+        </div>
+      </div>
+
       <!-- 4개 카테고리 탭 (기본정보 / 국민연금 / 퇴직연금 / 개인연금) -->
       <div class="form-tabs" role="tablist" aria-label="입력 항목 분류">
         <button type="button" class="form-tab active" data-tab="basic" role="tab" aria-selected="true">
@@ -412,29 +424,6 @@
           </div>
         </section>
 
-        <!-- 예상 자산 고갈 시점 대형 요약 배너 (표시 가치 기준 바로 위) -->
-        <section id="top-depletion-banner" class="card top-depletion-banner" aria-live="polite">
-          <div class="top-depletion-left">
-            <span class="top-depletion-label">예상 자산 고갈 시점 (<span id="top-depletion-scenario">-</span>)</span>
-            <strong id="top-depletion-age" class="top-depletion-age">-</strong>
-          </div>
-          <div class="top-depletion-right">
-            <span id="top-depletion-sub" class="top-depletion-sub">-</span>
-          </div>
-        </section>
-
-        <!-- 가치 기준 전환 바 (실질 vs 명목) -->
-        <div class="value-mode-bar card">
-          <div class="value-mode-info">
-            <strong>표시 가치 기준</strong>
-            <small id="value-mode-desc">물가상승률을 할인한 <strong>오늘의 구매력(실질가치)</strong> 기준으로 과대 평가를 방지합니다.</small>
-          </div>
-          <div class="value-mode-toggle" role="group" aria-label="가치 기준 선택">
-            <button type="button" class="mode-btn active" data-mode="real">실질가치 (물가반영)</button>
-            <button type="button" class="mode-btn" data-mode="nominal">명목가치 (미래화폐)</button>
-          </div>
-        </div>
-
         <!-- 2. 연도별 월 수령액 타임라인 (주택연금 제외) -->
         <section class="card timeline-card">
           <div class="section-header">
@@ -455,6 +444,17 @@
           <p class="table-note" id="timeline-note">
             점선: 각 연금 소스 / 굵은 실선: 합계 (세후 기준)
           </p>
+        </section>
+
+        <!-- 예상 자산 고갈 시점 대형 요약 배너 -->
+        <section id="top-depletion-banner" class="card top-depletion-banner" aria-live="polite">
+          <div class="top-depletion-left">
+            <span class="top-depletion-label">예상 자산 고갈 시점 (<span id="top-depletion-scenario">-</span>)</span>
+            <strong id="top-depletion-age" class="top-depletion-age">-</strong>
+          </div>
+          <div class="top-depletion-right">
+            <span id="top-depletion-sub" class="top-depletion-sub">-</span>
+          </div>
         </section>
 
         <!-- 예상 자산 추이 및 고갈 시점 차트 -->

@@ -1974,6 +1974,30 @@ th {
   word-break: break-all;
 }
 
+/* 왼쪽 1번 상단 표시 가치 기준 박스 */
+.form-value-mode {
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.form-value-mode .value-mode-toggle {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  width: 100%;
+}
+
+.form-value-mode .mode-btn {
+  padding: 7px 8px;
+  font-size: 0.79rem;
+  text-align: center;
+}
+
 .unit-label {
   min-width: 28px;
   font-size: 0.86rem;
