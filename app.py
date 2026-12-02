@@ -191,6 +191,13 @@ def validate_inputs(payload: dict) -> tuple[dict | None, str | None]:
         avg_monthly_income = int(raw_avg_income) if raw_avg_income is not None and str(raw_avg_income).strip() != "" else None
         nps_months = int(payload.get("nps_months", 240) or 240)
         nps_receive_mode = str(payload.get("nps_receive_mode", "normal")).strip()
+        irp_current_balance = int(payload.get("irp_current_balance", 0) or 0)
+        irp_return_rate = float(payload.get("irp_return_rate", 4.0) or 4.0)
+        irp_payout_years = int(payload.get("irp_payout_years", 15) or 15)
+        irp_receive_mode = str(payload.get("irp_receive_mode", "annuity")).strip()
+        private_current_balance = int(payload.get("private_current_balance", 0) or 0)
+        insurance_balance = int(payload.get("insurance_balance", 0) or 0)
+        private_payout_years = int(payload.get("private_payout_years", 20) or 20)
     except (TypeError, ValueError):
         return None, "나이, 생활비, 수익률 등 숫자 입력칸에 올바른 숫자를 입력해 주세요."
 
@@ -243,6 +250,13 @@ def validate_inputs(payload: dict) -> tuple[dict | None, str | None]:
         "annual_return_rate": annual_return_rate,
         "inflation_rate": inflation_rate,
         "custom_monthly_add": custom_monthly_add,
+        "irp_current_balance": max(0, irp_current_balance),
+        "irp_return_rate": max(0.0, min(30.0, irp_return_rate)),
+        "irp_payout_years": max(5, min(40, irp_payout_years)),
+        "irp_receive_mode": irp_receive_mode if irp_receive_mode in ("annuity", "lumpsum") else "annuity",
+        "private_current_balance": max(0, private_current_balance),
+        "insurance_balance": max(0, insurance_balance),
+        "private_payout_years": max(5, min(40, private_payout_years)),
     }, None
 
 
@@ -321,19 +335,37 @@ def run_simulation(params: dict) -> dict:
     real_payout_annual = ((1.0 + payout_r_annual) / (1.0 + inflation)) - 1.0
     real_payout_m = real_payout_annual / 12.0
 
-    # 목표 생활비(실질 구매력) 100% 달성을 위한 필요 월 납입액 역산 (세후 기준)
-    if monthly_shortfall <= 0:
+    # 기존 적립금(IRP + 연금저축 + 연금보험)이 만들어내는 실질 월 수령액 반영
+    r_irp_m = (params["irp_return_rate"] / 100.0) / 12.0
+    irp_nest = 0.0 if params["irp_receive_mode"] == "lumpsum" else params["irp_current_balance"] * ((1.0 + r_irp_m) ** accum_months)
+    priv_init_nest = (params["private_current_balance"] + params["insurance_balance"]) * ((1.0 + r_m) ** accum_months)
+
+    def calc_real_monthly_payout(nom_nest: float, payout_years: int) -> int:
+        months = payout_years * 12
+        if nom_nest <= 0 or months <= 0:
+            return 0
+        real_nest = nom_nest / inflation_factor
+        if abs(real_payout_m) > 1e-9:
+            gross = real_nest * (real_payout_m / (1.0 - (1.0 + real_payout_m) ** (-months)))
+        else:
+            gross = real_nest / months
+        return round(gross * (1.0 - PENSION_INCOME_TAX_RATE))
+
+    existing_irp_real = calc_real_monthly_payout(irp_nest, params["irp_payout_years"])
+    existing_priv_real = calc_real_monthly_payout(priv_init_nest, params["private_payout_years"])
+    net_monthly_shortfall = max(0, monthly_shortfall - existing_irp_real - existing_priv_real)
+
+    # 목표 생활비(실질 구매력) 100% 달성을 위한 필요 월 추가 납입액 역산 (개인연금 수령기간 & 기존 적립금 반영)
+    priv_months = params["private_payout_years"] * 12
+    if net_monthly_shortfall <= 0:
         required_monthly_for_100pct = 0
     else:
-        # 세후 monthly_shortfall을 인출하기 위해 은퇴 시점에 필요한 실질 적립금
-        gross_needed_monthly = monthly_shortfall / (1.0 - PENSION_INCOME_TAX_RATE)
+        gross_needed_monthly = net_monthly_shortfall / (1.0 - PENSION_INCOME_TAX_RATE)
         if abs(real_payout_m) > 1e-9:
-            pv_needed_real = gross_needed_monthly * ((1.0 - (1.0 + real_payout_m) ** (-retire_months)) / real_payout_m)
+            pv_needed_real = gross_needed_monthly * ((1.0 - (1.0 + real_payout_m) ** (-priv_months)) / real_payout_m)
         else:
-            pv_needed_real = gross_needed_monthly * retire_months
+            pv_needed_real = gross_needed_monthly * priv_months
 
-        # 은퇴 시점 실질 적립금(오늘 가치)을 모으기 위한 월 납입액 (물가연동 납입이 아닌 정액 납입 기준 근사)
-        # 정액 월 P 납입 시 미래 명목 FV / inflation_factor = pv_needed_real
         if r_m > 0:
             fv_factor = ((1.0 + r_m) ** accum_months - 1.0) / r_m
         else:

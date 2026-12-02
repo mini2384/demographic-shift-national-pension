@@ -948,21 +948,68 @@ function renderTimelineChart(customSc, npsDisplay, npsStartAge, targetDisplay) {
   }
 }
 
+function calcRequiredMonthlyRealistic() {
+  if (!latestResult) return { existingMonthly: 0, netShortfall: 0, requiredMonthly: 0 };
+  const p = latestResult.inputs;
+  const m = latestResult.core_metrics;
+  const extra = getExtraAssetConfig();
+  const inf = p.inflation_rate / 100;
+  const infFactor = Math.pow(1 + inf, m.years_to_retire);
+  const accumMonths = m.years_to_retire * 12;
+  const rAcc = (p.annual_return_rate / 100) / 12;
+  const rIrp = (extra.irpRate / 100) / 12;
+  const payoutRealM = (((1 + 0.025) / (1 + inf)) - 1) / 12;
+
+  const calcRealMonthly = (nomNest, years) => {
+    const months = years * 12;
+    if (nomNest <= 0 || months <= 0) return 0;
+    const realNest = nomNest / infFactor;
+    const gross = Math.abs(payoutRealM) > 1e-9
+      ? realNest * (payoutRealM / (1 - Math.pow(1 + payoutRealM, -months)))
+      : realNest / months;
+    return Math.round(gross * 0.945);
+  };
+
+  const irpNest = extra.irpMode === "lumpsum" ? 0 : extra.irpBalance * Math.pow(1 + rIrp, accumMonths);
+  const privInitNest = (extra.privBalance + extra.insBalance) * Math.pow(1 + rAcc, accumMonths);
+  const existingMonthly = calcRealMonthly(irpNest, extra.irpYears) + calcRealMonthly(privInitNest, extra.privYears);
+
+  const baseShortfall = Math.max(0, p.target_monthly_living - m.nps_monthly);
+  const netShortfall = Math.max(0, baseShortfall - existingMonthly);
+
+  let requiredMonthly = 0;
+  if (netShortfall > 0) {
+    const privMonths = extra.privYears * 12;
+    const grossNeeded = netShortfall / 0.945;
+    const pvNeededReal = Math.abs(payoutRealM) > 1e-9
+      ? grossNeeded * ((1 - Math.pow(1 + payoutRealM, -privMonths)) / payoutRealM)
+      : grossNeeded * privMonths;
+    const fvFactor = rAcc > 0
+      ? (Math.pow(1 + rAcc, accumMonths) - 1) / rAcc
+      : accumMonths;
+    requiredMonthly = Math.round(((pvNeededReal * infFactor) / fvFactor) / 10000) * 10000;
+  }
+
+  return { existingMonthly, netShortfall, requiredMonthly };
+}
+
 function renderPensionGuide() {
   if (!latestResult) return;
   const p = latestResult.inputs;
   const m = latestResult.core_metrics;
+  const extra = getExtraAssetConfig();
   const shortfall = Math.max(0, p.target_monthly_living - m.nps_monthly);
-  const req100 = m.required_monthly_for_100pct || 0;
+  const { existingMonthly, netShortfall, requiredMonthly } = calcRequiredMonthlyRealistic();
 
   document.getElementById("guide-shortfall-val").textContent = shortfall > 0 ? `월 ${formatManWon(shortfall)}` : "0원 (충족)";
-  document.getElementById("guide-shortfall-formula").textContent =
-    `${formatManWon(p.target_monthly_living)} - ${formatManWon(m.nps_monthly)} = ${formatManWon(shortfall)}`;
+  document.getElementById("guide-shortfall-formula").textContent = existingMonthly > 0
+    ? `${formatManWon(p.target_monthly_living)} - 국민 ${formatManWon(m.nps_monthly)} = ${formatManWon(shortfall)} (기존 적립금 ${formatManWon(existingMonthly)} 충당 → 순 부족 ${formatManWon(netShortfall)})`
+    : `${formatManWon(p.target_monthly_living)} - ${formatManWon(m.nps_monthly)} = ${formatManWon(shortfall)}`;
 
-  document.getElementById("guide-required-val").textContent = req100 > 0 ? `월 ${formatManWon(req100)}` : "추가 납입 불필요";
-  document.getElementById("guide-required-formula").textContent = req100 > 0
-    ? `부족분 ${formatManWon(shortfall)} ÷ 세후(94.5%) · ${m.years_to_retire}년 적립(${p.annual_return_rate}%) 역산`
-    : "국민연금만으로 목표 생활비 충족";
+  document.getElementById("guide-required-val").textContent = requiredMonthly > 0 ? `월 ${formatManWon(requiredMonthly)}` : "추가 납입 불필요";
+  document.getElementById("guide-required-formula").textContent = requiredMonthly > 0
+    ? `순 부족분 ${formatManWon(netShortfall)} 기준 · ${extra.privYears}년 수령 · ${m.years_to_retire}년 적립(${p.annual_return_rate}%) 반영`
+    : (shortfall > 0 ? "국민연금 + 기존 적립금만으로 목표 생활비 100% 충족" : "국민연금만으로 목표 생활비 충족");
 
   const rate = p.annual_return_rate;
   let recKey = "irp";
@@ -1397,6 +1444,7 @@ form.addEventListener("submit", async (e) => {
   clearError();
 
   const npsF = getNpsFormulaParams();
+  const extra = getExtraAssetConfig();
   const payload = {
     current_age: Number(document.getElementById("current_age").value),
     retirement_age: Number(document.getElementById("retirement_age").value),
@@ -1405,6 +1453,13 @@ form.addEventListener("submit", async (e) => {
     avg_monthly_income: npsF.bVal,
     nps_months: npsF.months,
     nps_receive_mode: npsF.mode,
+    irp_current_balance: extra.irpBalance,
+    irp_return_rate: extra.irpRate,
+    irp_payout_years: extra.irpYears,
+    irp_receive_mode: extra.irpMode,
+    private_current_balance: extra.privBalance,
+    insurance_balance: extra.insBalance,
+    private_payout_years: extra.privYears,
     target_monthly_living: Number(document.getElementById("target_monthly_living").value),
     salary_bracket: "5500_under",
     explanation_level: "intermediate",
