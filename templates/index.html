@@ -397,6 +397,15 @@
     </div>
   </footer>
 
+  <!-- 화면 중앙 중복 클릭 방지 & 한 줄 이용 팁 오버레이 -->
+  <div id="loading-overlay" class="loading-overlay hidden" role="dialog" aria-modal="true" aria-live="polite" aria-label="분석 중 안내">
+    <div class="loading-modal">
+      <div class="modal-spinner" aria-hidden="true"></div>
+      <p class="modal-title">원자료 분석 및 리포트 생성 중...</p>
+      <p id="loading-tip-text" class="modal-tip">🌙 우측 상단의 다크 모드를 이용해 눈의 피로를 줄여 보세요!</p>
+    </div>
+  </div>
+
   <script src="{{ url_for('static', filename='js/app.js') }}"></script>
 </body>
 </html>

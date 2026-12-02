@@ -3,6 +3,8 @@ const submitBtn = document.getElementById("submit-btn");
 const btnText = submitBtn.querySelector(".btn-text");
 const spinner = submitBtn.querySelector(".spinner");
 const loadingIndicator = document.getElementById("loading-indicator");
+const loadingOverlay = document.getElementById("loading-overlay");
+const loadingTipText = document.getElementById("loading-tip-text");
 const errorBox = document.getElementById("error-box");
 const emptyState = document.getElementById("empty-state");
 const resultsArea = document.getElementById("results-area");
@@ -273,12 +275,40 @@ function clearError() {
   errorBox.classList.add("hidden");
 }
 
+const APP_USAGE_TIPS = [
+  "🌙 우측 상단의 다크 모드를 이용해 눈의 피로를 줄여 보세요!",
+  "🎓 초급·중급·고급 중 자신의 눈높이에 맞는 설명 수준을 고를 수 있습니다.",
+  "📌 자주 사용하는 항목 옆 '고정' 버튼을 눌러 값을 고정시켜 보세요!",
+  "🎚️ 희망 월 생활비 다이얼과 개인연금 슬라이더를 움직이면 결과가 실시간으로 바뀝니다.",
+  "💡 실질가치·명목가치 전환 버튼으로 물가상승이 반영된 오늘의 구매력을 확인해 보세요.",
+  "🔗 상단 바로가기(Alt+1, Alt+2)로 국민연금공단·통계청 원자료를 바로 열 수 있습니다.",
+];
+let tipIntervalId = null;
+let tipIndex = 0;
+
 function setLoading(loading) {
   isSubmitting = loading;
   submitBtn.disabled = loading;
   btnText.textContent = loading ? "원자료 계산 및 AI 분석 중..." : "원자료 기반 시뮬레이션 실행";
   spinner.classList.toggle("hidden", !loading);
   loadingIndicator.classList.toggle("hidden", !loading);
+  loadingOverlay.classList.toggle("hidden", !loading);
+
+  if (loading) {
+    tipIndex = 0;
+    loadingTipText.textContent = APP_USAGE_TIPS[0];
+    if (tipIntervalId) clearInterval(tipIntervalId);
+    tipIntervalId = setInterval(() => {
+      tipIndex = (tipIndex + 1) % APP_USAGE_TIPS.length;
+      loadingTipText.style.animation = "none";
+      void loadingTipText.offsetWidth; // reflow to restart fade
+      loadingTipText.style.animation = "";
+      loadingTipText.textContent = APP_USAGE_TIPS[tipIndex];
+    }, 1800);
+  } else if (tipIntervalId) {
+    clearInterval(tipIntervalId);
+    tipIntervalId = null;
+  }
 }
 
 function validateFrontend(data) {
