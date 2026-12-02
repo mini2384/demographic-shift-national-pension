@@ -566,29 +566,37 @@ function updateLiveCompareAndCharts() {
   const npsDisplay = valueMode === "real" ? npsReal : npsNom;
   const targetDisplay = valueMode === "real" ? p.target_monthly_living : Math.round(p.target_monthly_living * infFactor);
 
-  // 상단 국민연금 카드도 가치 기준에 맞춰 물가연동 표시 (실질 모드에서도 물가연동 명목액 병기)
+  // 상단 국민연금 카드도 가치 기준에 맞춰 물가연동 표시 + 계산식
   document.getElementById("m-nps-monthly").textContent = formatWon(npsDisplay);
   document.getElementById("m-nps-type").textContent = valueMode === "real"
-    ? `${p.pension_type} · 물가 ${p.inflation_rate}% 연동 시 은퇴시점 ${formatManWon(npsNom)}`
-    : `${p.pension_type} (물가 연 ${p.inflation_rate}% 연동 은퇴시점 명목액)`;
+    ? `${p.pension_type} · 원자료 ${formatWon(npsReal)} (물가 ${p.inflation_rate}% 시 ${formatManWon(npsNom)})`
+    : `${formatWon(npsReal)} × (1+${p.inflation_rate}%)^${m.years_to_retire}년 = ${formatWon(npsNom)}`;
 
   const sliderVal = getPrivateMonthlyAdd();
   const customSc = calcClientScenario(sliderVal);
 
   const privDisplay = valueMode === "real" ? customSc.real_private_monthly : customSc.private_monthly_fixed;
 
-  // 오른쪽 상단 히어로 요약 카드 & 3대 연금 카드(주택연금 제외) 업데이트
+  // 오른쪽 상단 히어로 요약 카드 & 3대 연금 카드(주택연금 제외) 업데이트 + 계산식 표시
+  const extraCfg = getExtraAssetConfig();
   const npsStartAge = p.pension_type.includes("조기") ? 60 : 65;
   const retireAge = p.retirement_age;
   const endAge = Math.round(retireAge + m.life_expectancy_years);
   const retireImmediateMonthly = retireAge < npsStartAge ? privDisplay : (npsDisplay + privDisplay);
   const npsMonths = Math.max(0, endAge - Math.max(retireAge, npsStartAge)) * 12;
-  const lifetimeTotal = (npsDisplay * npsMonths) + (privDisplay * m.retire_months);
+  const irpMonthly = valueMode === "real" ? customSc.irp_only_real : customSc.irp_only_nom;
+  const pensionSavingsMonthly = valueMode === "real" ? customSc.priv_only_real : customSc.priv_only_nom;
+  const irpMonths = extraCfg.irpMode === "lumpsum" ? 0 : extraCfg.irpYears * 12;
+  const privMonths = extraCfg.privYears * 12;
+  const lifetimeTotal = (npsDisplay * npsMonths) + (irpMonthly * irpMonths) + (pensionSavingsMonthly * privMonths);
 
   document.getElementById("hero-retire-monthly").textContent = formatManWon(retireImmediateMonthly);
-  document.getElementById("hero-retire-sub").textContent = `${retireAge}세 시점`;
+  document.getElementById("hero-retire-sub").textContent = retireAge < npsStartAge
+    ? `${retireAge}세 시점 = 개인·퇴직 ${formatManWon(privDisplay)} (국민연금 ${npsStartAge}세 개시)`
+    : `${retireAge}세 시점 = 국민 ${formatManWon(npsDisplay)} + 개인·퇴직 ${formatManWon(privDisplay)}`;
   document.getElementById("hero-lifetime-total").textContent = `${(lifetimeTotal / 100000000).toFixed(1)}억 원`;
-  document.getElementById("hero-lifetime-sub").textContent = `~${endAge}세 누적 (${valueMode === "real" ? "실질" : "명목"})`;
+  document.getElementById("hero-lifetime-sub").textContent =
+    `국민(${formatManWon(npsDisplay)}×${npsMonths}월) + 퇴직·개인(${formatManWon(irpMonthly)}×${irpMonths}월 + ${formatManWon(pensionSavingsMonthly)}×${privMonths}월)`;
 
   const gapYears = Math.max(0, npsStartAge - retireAge);
   const gapTitleEl = document.getElementById("hero-gap-title");
@@ -596,29 +604,30 @@ function updateLiveCompareAndCharts() {
   if (gapYears > 0) {
     const gapDeficit = Math.max(0, targetDisplay - privDisplay) * gapYears * 12;
     gapTitleEl.textContent = `⚠️ 소득공백기 ${gapYears}년 발생`;
-    gapDescEl.textContent = `은퇴 ${retireAge}세 ~ 국민연금 개시 ${npsStartAge}세 사이. 예상 부족 자금 약 ${(gapDeficit / 100000000).toFixed(1)}억 원`;
+    gapDescEl.textContent = `(${formatManWon(targetDisplay)} - ${formatManWon(privDisplay)}) × ${gapYears}년 × 12개월 = 부족 약 ${(gapDeficit / 100000000).toFixed(1)}억 원`;
   } else {
     gapTitleEl.textContent = `✅ 소득공백기 없음 (${retireAge}세 은퇴 · 국민연금 동시 개시)`;
-    gapDescEl.textContent = `은퇴 직후부터 국민연금과 개인연금을 함께 수령합니다. (기대여명 ${m.life_expectancy_years}년 기준)`;
+    gapDescEl.textContent = `은퇴 직후(${retireAge}세)부터 국민연금 + 개인연금 동시 수령 (기대여명 ${m.life_expectancy_years}년)`;
   }
 
-  // 3대 연금 카드 (국민연금, 퇴직연금 IRP, 개인연금 연금저축·보험 — 주택연금 제외)
-  const extraCfg = getExtraAssetConfig();
-  const irpMonthly = valueMode === "real" ? customSc.irp_only_real : customSc.irp_only_nom;
-  const pensionSavingsMonthly = valueMode === "real" ? customSc.priv_only_real : customSc.priv_only_nom;
-
+  // 3대 연금 카드 계산식 표시
   document.getElementById("pillar-nps-val").textContent = formatManWon(npsDisplay);
   document.getElementById("pillar-nps-sub").textContent = valueMode === "real"
-    ? `${npsStartAge}세 개시 (물가 ${p.inflation_rate}% 연동 시 ${formatManWon(npsNom)})`
-    : `${npsStartAge}세 개시 (물가 ${p.inflation_rate}% 연동 명목액)`;
+    ? `${npsStartAge}세 개시 · ${formatWon(npsReal)} (물가 ${p.inflation_rate}% 시 ${formatManWon(npsNom)})`
+    : `${formatWon(npsReal)} × (1+${p.inflation_rate}%)^${m.years_to_retire}년 = ${formatManWon(npsNom)}`;
+
   document.getElementById("pillar-irp-val").textContent = formatManWon(irpMonthly);
   document.getElementById("pillar-irp-sub").textContent = extraCfg.irpMode === "lumpsum"
     ? "일시금 수령 선택"
-    : (irpMonthly > 0 ? `${extraCfg.irpYears}년 분할 수령` : "적립금 0원 (퇴직연금 탭에서 입력)");
+    : (irpMonthly > 0
+      ? `${formatManWon(extraCfg.irpBalance)}×(1+${extraCfg.irpRate}%)^${m.years_to_retire}년 ÷ ${extraCfg.irpYears}년(세후 94.5%)`
+      : "적립금 0원 (퇴직연금 탭에서 입력)");
+
+  const privInitTotal = extraCfg.privBalance + extraCfg.insBalance;
   document.getElementById("pillar-priv-val").textContent = formatManWon(pensionSavingsMonthly);
   document.getElementById("pillar-priv-sub").textContent = pensionSavingsMonthly > 0
-    ? `${extraCfg.privYears}년 분할 수령`
-    : "미사용";
+    ? `(기존 ${formatManWon(privInitTotal)} + 월 ${formatManWon(sliderVal)}×${m.years_to_retire * 12}월, 연 ${p.annual_return_rate}%) ÷ ${extraCfg.privYears}년(세후 94.5%)`
+    : "미사용 (개인연금 탭에서 입력)";
 
   // 국민연금 단독 + 내 슬라이더(+직접입력)만 간결하게 비교
   const npsOnlyRaw = latestResult.scenarios.find((s) => s.monthly_add === 0) || calcClientScenario(0);
@@ -714,7 +723,13 @@ function renderPensionGuide() {
   const req100 = m.required_monthly_for_100pct || 0;
 
   document.getElementById("guide-shortfall-val").textContent = shortfall > 0 ? `월 ${formatManWon(shortfall)}` : "0원 (충족)";
+  document.getElementById("guide-shortfall-formula").textContent =
+    `${formatManWon(p.target_monthly_living)} - ${formatManWon(m.nps_monthly)} = ${formatManWon(shortfall)}`;
+
   document.getElementById("guide-required-val").textContent = req100 > 0 ? `월 ${formatManWon(req100)}` : "추가 납입 불필요";
+  document.getElementById("guide-required-formula").textContent = req100 > 0
+    ? `부족분 ${formatManWon(shortfall)} ÷ 세후(94.5%) · ${m.years_to_retire}년 적립(${p.annual_return_rate}%) 역산`
+    : "국민연금만으로 목표 생활비 충족";
 
   const rate = p.annual_return_rate;
   let recKey = "irp";
@@ -727,6 +742,7 @@ function renderPensionGuide() {
     recName = "연금저축보험";
   }
   document.getElementById("guide-best-type").textContent = recName;
+  document.getElementById("guide-best-formula").textContent = `설정 수익률 연 ${rate}% 기준 매칭`;
 
   document.querySelectorAll(".ptype-card").forEach((card) => {
     const isRec = card.dataset.ptype === recKey;
@@ -1122,13 +1138,16 @@ function renderResults(res) {
   document.getElementById("m-nps-type").textContent = `${p.pension_type} (${res.verification.nps_latest_period} 기준)`;
 
   document.getElementById("m-nps-coverage").textContent = `${m.nps_coverage_pct}%`;
-  document.getElementById("m-monthly-shortfall").textContent = `매월 ${formatWon(m.monthly_shortfall)} 부족`;
+  document.getElementById("m-monthly-shortfall").textContent =
+    `${formatWon(p.target_monthly_living)} - ${formatWon(m.nps_monthly)} = ${formatWon(m.monthly_shortfall)} 부족`;
 
   document.getElementById("m-life-exp").textContent = `${m.life_expectancy_years}년`;
-  document.getElementById("m-accum-years").textContent = `적립 ${m.years_to_retire}년 · 인출 ${m.retire_months}개월`;
+  document.getElementById("m-accum-years").textContent =
+    `적립 ${m.years_to_retire}년(${p.retirement_age}-${p.current_age}) · 인출 ${m.retire_months}개월(${m.life_expectancy_years}×12)`;
 
   document.getElementById("m-total-shortfall").textContent = formatWon(m.total_shortfall_today);
-  document.getElementById("m-future-shortfall").textContent = `물가반영 은퇴시점 월 부족분 ${formatWon(m.future_monthly_shortfall)}`;
+  document.getElementById("m-future-shortfall").textContent =
+    `${formatWon(m.monthly_shortfall)} × ${m.retire_months}개월 = ${formatWon(m.total_shortfall_today)}`;
 
   selectedDepletionMonthlyAdd = getPrivateMonthlyAdd();
   renderDepletionTabs();
