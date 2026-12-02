@@ -497,23 +497,17 @@ function updateLiveCompareAndCharts() {
   document.getElementById("pillar-priv-val").textContent = formatManWon(pensionSavingsMonthly);
   document.getElementById("pillar-priv-sub").textContent = pensionSavingsMonthly > 0 ? `${retireYearsRounded}년 분할 (연금저축 2/3)` : "미사용";
 
-  // 기준 시나리오들도 현재 슬라이더 수익률·물가 반영
-  const liveBenchmarks = latestResult.scenarios.map((s) => {
-    const recalculated = calcClientScenario(s.monthly_add);
-    return {
-      ...s,
-      private_monthly_fixed: recalculated.private_monthly_fixed,
-      real_private_monthly: recalculated.real_private_monthly,
-      total_monthly_cashflow: recalculated.total_monthly_cashflow,
-      real_total_cashflow: recalculated.real_total_cashflow,
-      coverage_pct: recalculated.coverage_pct,
-      real_coverage_pct: recalculated.real_coverage_pct,
-    };
-  });
+  // 국민연금 단독 + 내 슬라이더(+직접입력)만 간결하게 비교
+  const npsOnlyRaw = latestResult.scenarios.find((s) => s.monthly_add === 0) || calcClientScenario(0);
+  const npsOnlySc = { ...npsOnlyRaw, label: "국민연금 단독", isCustom: false };
+  const extraScenarios = latestResult.scenarios
+    .filter((s) => s.monthly_add > 0 && s.monthly_add !== sliderVal)
+    .map((s) => ({ ...s, ...calcClientScenario(s.monthly_add), label: s.label, isCustom: false }));
 
-  renderChart([customSc, ...liveBenchmarks], npsDisplay, targetDisplay);
+  const compareList = [npsOnlySc, customSc, ...extraScenarios];
+  renderChart(compareList, npsDisplay, targetDisplay);
   renderDepletionChart();
-  renderTable([customSc, ...liveBenchmarks]);
+  renderTable(compareList);
   renderPensionGuide();
 }
 
