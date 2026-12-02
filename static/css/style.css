@@ -2020,6 +2020,96 @@ th {
   color: var(--primary);
 }
 
+/* 실제 공시자료 확인 링크 (개인연금 탭 + 3번 가이드 카드) */
+.rate-lookup-box {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--surface-alt);
+  border: 1px dashed var(--primary);
+}
+
+.rate-lookup-title {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--primary);
+  margin-bottom: 7px;
+}
+
+.rate-lookup-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.lookup-pill {
+  display: inline-block;
+  padding: 4px 9px;
+  border-radius: 6px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: 0.76rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: border-color 0.15s, color 0.15s;
+}
+
+.lookup-pill:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.ptype-action {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.ptype-link-hint {
+  display: block;
+  font-size: 0.77rem;
+  color: var(--muted);
+  margin-bottom: 7px;
+  line-height: 1.4;
+}
+
+.ptype-link-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.ptype-link-btn {
+  display: block;
+  width: 100%;
+  text-align: center;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--surface);
+  border: 1.5px solid var(--primary);
+  color: var(--primary);
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background 0.15s, color 0.15s;
+}
+
+.ptype-link-btn:hover {
+  background: var(--primary);
+  color: #ffffff;
+}
+
+.ptype-card.recommended .ptype-link-btn {
+  background: var(--primary);
+  color: #ffffff;
+}
+
+.ptype-card.recommended .ptype-link-btn:hover {
+  background: var(--primary-dark);
+}
+
 #timeline-svg {
   width: 100%;
   height: auto;
