@@ -2253,6 +2253,16 @@ th {
   font-size: 0.78rem;
 }
 
+.hero-toolbar-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.lock-btn-link {
+  text-decoration: none;
+}
+
 #timeline-svg {
   width: 100%;
   height: auto;

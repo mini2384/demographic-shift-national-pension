@@ -1,11 +1,14 @@
 import logging
 import math
 import os
+import secrets
+import time
+from datetime import timedelta
 from pathlib import Path
 
 import pandas as pd
 from dotenv import load_dotenv
-from flask import Flask, jsonify, render_template, request
+from flask import Flask, jsonify, redirect, render_template, request, session, url_for
 from google import genai
 
 # ---------------------------------------------------------------------------
@@ -21,6 +24,22 @@ logging.basicConfig(
 logger = logging.getLogger("youth-pension-planner")
 
 app = Flask(__name__)
+app.secret_key = os.getenv("FLASK_SECRET_KEY", "").strip() or secrets.token_hex(32)
+app.permanent_session_lifetime = timedelta(hours=24)
+
+APP_ACCESS_PIN = os.getenv("APP_ACCESS_PIN", "2424").strip() or "2424"
+SESSION_VALID_SECONDS = 24 * 60 * 60  # 24시간
+
+
+def is_unlocked() -> bool:
+    """세션이 유효한 24시간 이내인지 확인."""
+    if not session.get("unlocked"):
+        return False
+    unlocked_until = float(session.get("unlocked_until", 0))
+    if time.time() > unlocked_until:
+        session.clear()
+        return False
+    return True
 
 NPS_CSV_PATH = BASE_DIR / "data" / "노령종류별 지급현황(202507~202606).csv"
 LIFE_TABLE_CSV_PATH = BASE_DIR / "data" / "101_DT_1B42_Y_20261201144746.csv"
@@ -640,8 +659,31 @@ def generate_ai_report(sim_result: dict) -> tuple[str, str]:
 # ---------------------------------------------------------------------------
 # 5. Flask Routes
 # ---------------------------------------------------------------------------
+@app.route("/unlock", methods=["POST"])
+def unlock():
+    pin = str(request.form.get("password", "")).strip()
+    if pin == APP_ACCESS_PIN:
+        session.permanent = True
+        session["unlocked"] = True
+        session["unlocked_until"] = time.time() + SESSION_VALID_SECONDS
+        logger.info("앱 접근 인증 성공 (24시간 유효)")
+        return redirect(url_for("index"))
+    logger.warning("앱 접근 인증 실패: 잘못된 비밀번호 입력")
+    return render_template("lock.html", error="비밀번호가 올바르지 않습니다."), 401
+
+
+@app.route("/lock", methods=["GET", "POST"])
+def lock():
+    session.clear()
+    logger.info("앱 수동 잠금 처리")
+    return redirect(url_for("index"))
+
+
 @app.route("/", methods=["GET"])
 def index():
+    if not is_unlocked():
+        return render_template("lock.html", error=None)
+
     pension_types = [
         {"name": k, "description": v["description"], "avg_monthly": v["avg_monthly"]}
         for k, v in NPS_DATA["records"].items()
@@ -660,6 +702,9 @@ def index():
 
 @app.route("/analyze", methods=["POST"])
 def analyze():
+    if not is_unlocked():
+        return jsonify({"ok": False, "error": "접근 인증이 만료되었습니다. 새로고침 후 비밀번호를 다시 입력해 주세요."}), 401
+
     payload = request.get_json(silent=True)
     logger.info("POST /analyze 요청 수신: %s", payload)
 
