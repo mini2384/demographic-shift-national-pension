@@ -1851,6 +1851,87 @@ th {
   border-color: var(--primary);
 }
 
+/* 2. 연도별 월 수령액 타임라인 */
+.timeline-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  font-size: 0.83rem;
+  font-weight: 700;
+  color: var(--text);
+  margin: 4px 0 12px;
+}
+
+.timeline-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tl-box {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+
+.tl-box.tl-total {
+  background: var(--text);
+}
+
+.tl-box.tl-nps {
+  background: #10b981;
+}
+
+.tl-box.tl-irp {
+  background: #3b82f6;
+}
+
+.tl-box.tl-priv {
+  background: #f59e0b;
+}
+
+.timeline-svg-wrap {
+  width: 100%;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  padding: 10px 6px 4px;
+}
+
+#timeline-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.timeline-summary-box {
+  margin-top: 12px;
+  padding: 13px 16px;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+  font-size: 0.85rem;
+}
+
+.timeline-summary-box strong {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--primary-dark);
+}
+
+.timeline-summary-box ul {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--text);
+}
+
+.timeline-summary-box li + li {
+  margin-top: 4px;
+}
+
 .unit-label {
   min-width: 28px;
   font-size: 0.86rem;

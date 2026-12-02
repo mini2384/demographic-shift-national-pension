@@ -426,47 +426,37 @@
           </div>
         </div>
 
-        <!-- 국민연금 vs 개인연금 한눈에 비교 + 실시간 슬라이더 -->
-        <section class="card">
+        <!-- 2. 연도별 월 수령액 타임라인 (주택연금 제외) -->
+        <section class="card timeline-card">
           <div class="section-header">
-            <h2>2. 국민연금 vs 개인연금 월 현금흐름 비교</h2>
-            <span class="legend">
-              <i class="dot dot-nps"></i> 국민연금
-              <i class="dot dot-private"></i> 개인연금(세후 확정형)
-              <i class="dot dot-target"></i> 희망 생활비 기준선
-            </span>
+            <h2>2. 연도별 월 수령액 타임라인</h2>
           </div>
-          <p class="section-guide">
-            💡 <strong>보는 법:</strong> 파란 막대(국민연금) + 초록 막대(개인연금)의 길이가 <strong>빨간 점선(내 희망 생활비)</strong>을 넘으면 노후 생활비가 충족된 거예요! 아래 슬라이더를 움직여 내 적정 납입액을 찾아보세요.
+
+          <div class="chart-dial-bar">
+            <label for="monthly_add_slider">내 개인연금 월 납입액:</label>
+            <input type="range" id="monthly_add_slider" class="living-dial" min="0" max="1500000" step="50000" value="300000" />
+            <span id="monthly-add-badge" class="dial-badge">월 30만 원</span>
+          </div>
+
+          <div class="timeline-legend" aria-label="타임라인 범례">
+            <span><i class="tl-box tl-total"></i> 전체 합계</span>
+            <span><i class="tl-box tl-nps"></i> 국민연금</span>
+            <span><i class="tl-box tl-irp"></i> 퇴직연금 (IRP)</span>
+            <span><i class="tl-box tl-priv"></i> 개인연금</span>
+          </div>
+
+          <div class="timeline-svg-wrap">
+            <svg id="timeline-svg" viewBox="0 0 740 280" role="img" aria-label="연도별 월 수령액 타임라인 그래프"></svg>
+          </div>
+
+          <div id="timeline-summary-box" class="timeline-summary-box">
+            <strong>분석 요약:</strong>
+            <ul id="timeline-summary-list"></ul>
+          </div>
+
+          <p class="table-note" id="timeline-note">
+            점선: 각 연금 소스 / 굵은 실선: 합계 (세후 기준)
           </p>
-
-          <!-- 실시간 개인연금 납입액 슬라이더 & 1:1 비교 요약 -->
-          <div class="live-compare-box">
-            <div class="chart-dial-bar">
-              <label for="monthly_add_slider">내 개인연금 월 납입액:</label>
-              <input type="range" id="monthly_add_slider" class="living-dial" min="0" max="1500000" step="50000" value="300000" />
-              <span id="monthly-add-badge" class="dial-badge">월 30만 원</span>
-            </div>
-            <div class="compare-split-grid">
-              <div class="split-item nps">
-                <span>국민연금 (물가연동)</span>
-                <strong id="split-nps-val">-</strong>
-                <small id="split-nps-pct">-</small>
-              </div>
-              <div class="split-item private">
-                <span>개인연금 (세후)</span>
-                <strong id="split-priv-val">-</strong>
-                <small id="split-priv-pct">-</small>
-              </div>
-              <div class="split-item total">
-                <span>합산 노후 월 현금흐름</span>
-                <strong id="split-total-val">-</strong>
-                <small id="split-total-cov">-</small>
-              </div>
-            </div>
-          </div>
-
-          <div id="chart-container" class="chart-container"></div>
         </section>
 
         <!-- 예상 자산 추이 및 고갈 시점 차트 -->

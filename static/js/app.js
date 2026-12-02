@@ -129,6 +129,7 @@ applyTheme(savedTheme);
 themeToggleBtn.addEventListener("click", () => {
   const current = document.documentElement.getAttribute("data-theme");
   applyTheme(current === "dark" ? "light" : "dark");
+  if (latestResult) updateLiveCompareAndCharts();
 });
 
 // ---------------------------------------------------------------------------
@@ -527,18 +528,6 @@ function updateLiveCompareAndCharts() {
   const customSc = calcClientScenario(sliderVal);
 
   const privDisplay = valueMode === "real" ? customSc.real_private_monthly : customSc.private_monthly_fixed;
-  const totalDisplay = valueMode === "real" ? customSc.real_total_cashflow : customSc.total_monthly_cashflow;
-  const covDisplay = valueMode === "real" ? customSc.real_coverage_pct : customSc.coverage_pct;
-
-  const npsShare = totalDisplay > 0 ? ((npsDisplay / totalDisplay) * 100).toFixed(0) : 0;
-  const privShare = totalDisplay > 0 ? ((privDisplay / totalDisplay) * 100).toFixed(0) : 0;
-
-  document.getElementById("split-nps-val").textContent = formatWon(npsDisplay);
-  document.getElementById("split-nps-pct").textContent = `전체 현금흐름의 ${npsShare}%`;
-  document.getElementById("split-priv-val").textContent = formatWon(privDisplay);
-  document.getElementById("split-priv-pct").textContent = `전체 현금흐름의 ${privShare}%`;
-  document.getElementById("split-total-val").textContent = formatWon(totalDisplay);
-  document.getElementById("split-total-cov").textContent = `목표 생활비 충족률 ${covDisplay}%`;
 
   // 오른쪽 상단 히어로 요약 카드 & 3대 연금 카드(주택연금 제외) 업데이트
   const npsStartAge = p.pension_type.includes("조기") ? 60 : 65;
@@ -593,10 +582,105 @@ function updateLiveCompareAndCharts() {
     .map((s) => ({ ...s, ...calcClientScenario(s.monthly_add), label: s.label, isCustom: false }));
 
   const compareList = [npsOnlySc, customSc, ...extraScenarios];
-  renderChart(compareList, npsDisplay, targetDisplay);
+  renderTimelineChart(customSc, npsDisplay, npsStartAge);
   renderDepletionChart();
   renderTable(compareList);
   renderPensionGuide();
+}
+
+function renderTimelineChart(customSc, npsDisplay, npsStartAge) {
+  const svg = document.getElementById("timeline-svg");
+  const summaryList = document.getElementById("timeline-summary-list");
+  if (!svg || !latestResult) return;
+
+  const p = latestResult.inputs;
+  const extra = getExtraAssetConfig();
+  const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+
+  const irpMonthly = valueMode === "real" ? customSc.irp_only_real : customSc.irp_only_nom;
+  const privMonthly = valueMode === "real" ? customSc.priv_only_real : customSc.priv_only_nom;
+
+  const startAge = Math.min(p.retirement_age, npsStartAge);
+  const lifeAgeInput = Number(document.getElementById("life_expectancy_age")?.value || 90);
+  const endAge = Math.max(90, lifeAgeInput, p.retirement_age + extra.privYears, p.retirement_age + extra.irpYears);
+
+  const timeline = [];
+  for (let age = startAge; age <= endAge; age++) {
+    const nps = age >= npsStartAge ? npsDisplay : 0;
+    const irp = (extra.irpMode !== "lumpsum" && age >= p.retirement_age && age < p.retirement_age + extra.irpYears) ? irpMonthly : 0;
+    const priv = (age >= p.retirement_age && age < p.retirement_age + extra.privYears) ? privMonthly : 0;
+    timeline.push({ age, nps, irp, priv, total: nps + irp + priv });
+  }
+
+  const maxVal = Math.max(1_000_000, ...timeline.map((t) => t.total)) * 1.12;
+  const W = 740;
+  const H = 280;
+  const padL = 60;
+  const padR = 24;
+  const padT = 20;
+  const padB = 34;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+
+  const xPos = (age) => padL + ((age - startAge) / Math.max(1, endAge - startAge)) * plotW;
+  const yPos = (val) => padT + ((maxVal - val) / maxVal) * plotH;
+
+  const gridColor = isDark ? "#2b3a55" : "#e2e8f0";
+  const axisTextColor = isDark ? "#94a3b8" : "#64748b";
+  const totalColor = isDark ? "#f8fafc" : "#0f172a";
+
+  const yTicks = [0, maxVal * 0.25, maxVal * 0.5, maxVal * 0.75, maxVal];
+  const gridLines = yTicks
+    .map((v) => {
+      const y = yPos(v).toFixed(1);
+      const label = v === 0 ? "0" : `${Math.round(v / 10000).toLocaleString("ko-KR")}만`;
+      return `
+        <line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="${gridColor}" stroke-width="1" />
+        <text x="${padL - 8}" y="${Number(y) + 4}" fill="${axisTextColor}" font-size="11" text-anchor="end">${label}</text>
+      `;
+    })
+    .join("");
+
+  const xLabels = [];
+  for (let a = startAge; a <= endAge; a += 5) {
+    xLabels.push(`<text x="${xPos(a).toFixed(1)}" y="${H - 10}" fill="${axisTextColor}" font-size="11" text-anchor="middle">${a}세</text>`);
+  }
+
+  const makePath = (key) => "M " + timeline.map((pt) => `${xPos(pt.age).toFixed(1)},${yPos(pt[key]).toFixed(1)}`).join(" L ");
+
+  svg.innerHTML = `
+    ${gridLines}
+    <path d="${makePath("nps")}" fill="none" stroke="#10b981" stroke-width="2.2" stroke-dasharray="5 4" />
+    <path d="${makePath("irp")}" fill="none" stroke="#3b82f6" stroke-width="2.2" stroke-dasharray="5 4" />
+    <path d="${makePath("priv")}" fill="none" stroke="#f59e0b" stroke-width="2.2" stroke-dasharray="5 4" />
+    <path d="${makePath("total")}" fill="none" stroke="${totalColor}" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round" />
+    ${xLabels.join("")}
+  `;
+
+  if (summaryList) {
+    const peakVal = Math.max(...timeline.map((t) => t.total));
+    const peakAges = timeline.filter((t) => t.total === peakVal).map((t) => t.age);
+    const peakStart = peakAges[0];
+    const peakEnd = peakAges[peakAges.length - 1];
+    const lastVal = timeline[timeline.length - 1].total;
+    const dropPoint = timeline.find((t) => t.age > peakEnd && t.total < peakVal);
+
+    const items = [
+      `총 연금 수령액은 <strong>${peakStart}세부터 ${peakEnd}세까지 월 ${formatManWon(peakVal)}</strong>으로 가장 높습니다.`,
+    ];
+    if (dropPoint) {
+      items.push(`<strong>${dropPoint.age}세 이후</strong>에는 개인·퇴직연금 분할 종료로 <strong>월 ${formatManWon(lastVal)}</strong> 수준으로 감소합니다.`);
+    } else {
+      items.push(`${endAge}세까지 <strong>월 ${formatManWon(lastVal)}</strong> 수준이 유지됩니다.`);
+    }
+    items.push(`주요 소득원은 <strong>${npsStartAge}세부터 국민연금(초록 점선)</strong>입니다.`);
+    summaryList.innerHTML = items.map((t) => `<li>${t}</li>`).join("");
+  }
+
+  const noteEl = document.getElementById("timeline-note");
+  if (noteEl) {
+    noteEl.textContent = `점선: 각 연금 소스 / 굵은 실선: 합계 (세후, ${valueMode === "real" ? "실질가치" : "명목가치"} 기준)`;
+  }
 }
 
 function renderPensionGuide() {
