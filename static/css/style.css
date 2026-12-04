@@ -74,9 +74,9 @@ body {
 .hero-banner-wrap {
   position: relative;
   width: 100%;
-  max-width: 1440px;
+  max-width: 1200px;
   margin: 0 auto;
-  padding-bottom: 28px;
+  padding-bottom: 18px;
   background: #071934;
   overflow: hidden;
 }
@@ -87,18 +87,15 @@ body {
   left: 0;
   right: 0;
   bottom: 0;
-  height: 28%;
-  background: linear-gradient(to bottom, rgba(7, 25, 52, 0) 0%, var(--bg) 90%);
+  height: 22%;
+  background: linear-gradient(to bottom, rgba(7, 25, 52, 0) 0%, var(--bg) 95%);
   pointer-events: none;
 }
 
 .hero-banner-img {
   width: 100%;
   height: auto;
-  max-height: 300px;
   display: block;
-  object-fit: cover;
-  object-position: right center;
 }
 
 .hero-toolbar-wrap {
