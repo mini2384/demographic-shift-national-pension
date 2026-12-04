@@ -206,19 +206,44 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
-// ⓘ 계산 근거 토글 버튼 (3대 연금 카드 + 3번 가이드)
+// ⓘ 계산 근거 팝오버 토글 (3대 연금 카드 + 3번 가이드)
+function closeAllFormulaPopovers(exceptPanelId = null) {
+  document.querySelectorAll(".formula-toggle-btn").forEach((b) => {
+    const tid = b.dataset.ftarget;
+    if (tid === exceptPanelId) return;
+    const p = document.getElementById(tid);
+    if (p) p.classList.add("hidden");
+    b.classList.remove("open");
+    b.setAttribute("aria-expanded", "false");
+    const base = b.textContent.replace(/[▾▴]/g, "").trim();
+    b.textContent = `${base} ▾`;
+  });
+}
+
 document.addEventListener("click", (e) => {
   const btn = e.target.closest(".formula-toggle-btn");
-  if (!btn) return;
-  const targetId = btn.dataset.ftarget;
-  const panel = document.getElementById(targetId);
-  if (!panel) return;
-  const willOpen = panel.classList.contains("hidden");
-  panel.classList.toggle("hidden", !willOpen);
-  btn.classList.toggle("open", willOpen);
-  btn.setAttribute("aria-expanded", willOpen ? "true" : "false");
-  const baseText = btn.textContent.replace(/[▾▴]/g, "").trim();
-  btn.textContent = `${baseText} ${willOpen ? "▴" : "▾"}`;
+  if (btn) {
+    const targetId = btn.dataset.ftarget;
+    const panel = document.getElementById(targetId);
+    if (!panel) return;
+    const willOpen = panel.classList.contains("hidden");
+    closeAllFormulaPopovers(willOpen ? targetId : null);
+    panel.classList.toggle("hidden", !willOpen);
+    btn.classList.toggle("open", willOpen);
+    btn.setAttribute("aria-expanded", willOpen ? "true" : "false");
+    const baseText = btn.textContent.replace(/[▾▴]/g, "").trim();
+    btn.textContent = `${baseText} ${willOpen ? "▴" : "▾"}`;
+    return;
+  }
+  if (!e.target.closest(".formula-detail-box")) {
+    closeAllFormulaPopovers();
+  }
+});
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") {
+    closeAllFormulaPopovers();
+  }
 });
 
 // ---------------------------------------------------------------------------
