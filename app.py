@@ -40,13 +40,13 @@ PENSION_TYPE_DESCRIPTIONS = {
 TAX_CREDIT_LIMIT_WON = 9_000_000  # 연금저축(600만) + IRP 합산 세액공제 한도
 PENSION_INCOME_TAX_RATE = 0.055  # 연금소득세 5.5% (만 55~69세 기준)
 NPS_A_VALUE_2026 = 3_089_062  # 국민연금 A값 (전체 가입자 평균소득월액)
-NPS_STATUTORY_COEFF = 1.2  # 국민연금법 제51조 기본연금액 계수 (소득대체율 40% 기준)
+NPS_STATUTORY_COEFF = 1.29  # 국민연금법 제51조 기본연금액 계수 (2026년 개정 소득대체율 43% 기준)
 NPS_B_MIN = 390_000  # 기준소득월액 하한
 NPS_B_MAX = 6_370_000  # 기준소득월액 상한
 
 
 def calc_statutory_nps_monthly(b_val: int, nps_months: int, receive_mode: str, retirement_age: int) -> int:
-    """국민연금법 제51조 범용 기본연금액 산식 (소득대체율 40%, 계수 1.2, B값 상하한, 조기/연기 년수 반영)."""
+    """국민연금법 제51조 범용 기본연금액 산식 (2026년 개정 소득대체율 43%, 계수 1.29, B값 상하한, 조기/연기 년수 반영)."""
     b_clamped = min(NPS_B_MAX, max(NPS_B_MIN, b_val))
     if nps_months >= 240:
         pay_rate = 1.0 + 0.05 * ((nps_months - 240) / 12.0)

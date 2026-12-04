@@ -527,7 +527,7 @@ document.querySelectorAll(".irp-mode-btn").forEach((btn) => {
 });
 
 const NPS_A_VALUE_2026 = 3089062;
-const NPS_STATUTORY_COEFF = 1.2; // 국민연금법 제51조 (소득대체율 40% 기준)
+const NPS_STATUTORY_COEFF = 1.29; // 국민연금법 제51조 (2026년 개정 소득대체율 43% 기준)
 const NPS_B_MIN = 390000;
 const NPS_B_MAX = 6370000;
 
@@ -914,11 +914,11 @@ function updateLiveCompareAndCharts() {
     const payLabel = npsF.months >= 240
       ? `(1 + 0.05×${(npsF.years - 20).toFixed(1)}년)`
       : `(0.5 + 0.05×${Math.max(0, npsF.years - 10).toFixed(1)}년)`;
-    const baseEq = `1.2 × (A ${formatManWon(NPS_A_VALUE_2026)} + B ${formatManWon(npsF.bVal)}) × ${payLabel} ÷ 12${modeStr} = ${formatWon(npsReal)}`;
+    const baseEq = `1.29 × (A ${formatManWon(NPS_A_VALUE_2026)} + B ${formatManWon(npsF.bVal)}) × ${payLabel} ÷ 12${modeStr} = ${formatWon(npsReal)}`;
     npsDetail.innerHTML = `
-      <p><b>출처:</b> 국민연금법 제51조 범용 기본연금액 산식 (소득대체율 40%, B값 상하한 39만~637만 적용)</p>
+      <p><b>출처:</b> 국민연금법 제51조 기본연금액 산식 (2026년 개정 소득대체율 43%·계수 1.29, B값 상하한 39만~637만 적용)</p>
       <code>${valueMode === "real" ? baseEq : `${formatWon(npsReal)} × (1+${p.inflation_rate}%)^${m.years_to_retire}년 = ${formatWon(npsNom)}`}</code>
-      <p>20년 기준 계수 1.2에 (A+B)와 가입기간 지급률(${(npsF.payRate * 100).toFixed(0)}%)을 곱하고 12개월로 나눈 법정 산식이에요.</p>
+      <p>2026년 개정 기준 계수 1.29에 (A+B)와 가입기간 지급률(${(npsF.payRate * 100).toFixed(0)}%)을 곱하고 12개월로 나눈 법정 산식이에요.</p>
     `;
   }
 
