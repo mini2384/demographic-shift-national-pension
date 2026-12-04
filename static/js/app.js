@@ -1662,3 +1662,37 @@ downloadBtn.addEventListener("click", () => {
   a.remove();
   URL.revokeObjectURL(url);
 });
+
+// ---------------------------------------------------------------------------
+// 인트로 스플래시 (블러 배경 + 중앙 이미지 축소 등장 -> 3초 후 축소 퇴장)
+// ---------------------------------------------------------------------------
+(function initIntroSplash() {
+  const splash = document.getElementById("intro-splash");
+  if (!splash) {
+    document.body.classList.remove("intro-active");
+    return;
+  }
+
+  let leaving = false;
+  let autoTimer = null;
+
+  const dismissIntro = () => {
+    if (leaving) return;
+    leaving = true;
+    if (autoTimer) clearTimeout(autoTimer);
+    splash.classList.add("is-leaving");
+    document.body.classList.remove("intro-active");
+    setTimeout(() => {
+      splash.remove();
+    }, 900);
+  };
+
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      splash.classList.add("is-visible");
+    });
+  });
+
+  autoTimer = setTimeout(dismissIntro, 3400);
+  splash.addEventListener("click", dismissIntro);
+})();
