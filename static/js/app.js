@@ -751,6 +751,34 @@ if (npsActualSelect) {
   updateActualTypeMetaUI();
 }
 
+const npsTypesHelpBtn = document.getElementById("nps-types-help-btn");
+const npsTypesHelpPopover = document.getElementById("nps-types-help-popover");
+const npsTypesHelpClose = document.getElementById("nps-types-help-close");
+
+function toggleNpsTypesHelp(forceOpen = null) {
+  if (!npsTypesHelpBtn || !npsTypesHelpPopover) return;
+  const isHidden = npsTypesHelpPopover.classList.contains("hidden");
+  const willOpen = forceOpen !== null ? forceOpen : isHidden;
+  npsTypesHelpPopover.classList.toggle("hidden", !willOpen);
+  npsTypesHelpBtn.setAttribute("aria-expanded", willOpen ? "true" : "false");
+}
+
+npsTypesHelpBtn?.addEventListener("click", (e) => {
+  e.stopPropagation();
+  toggleNpsTypesHelp();
+});
+npsTypesHelpClose?.addEventListener("click", () => toggleNpsTypesHelp(false));
+document.addEventListener("click", (e) => {
+  if (npsTypesHelpPopover && !npsTypesHelpPopover.classList.contains("hidden")) {
+    if (!e.target.closest("#nps-types-help-popover") && !e.target.closest("#nps-types-help-btn")) {
+      toggleNpsTypesHelp(false);
+    }
+  }
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") toggleNpsTypesHelp(false);
+});
+
 function getNpsFormulaParams(overrideStress = null) {
   const st = overrideStress || stressConfig;
   const bParsed = parseNumberInput(avgIncomeInput?.value);

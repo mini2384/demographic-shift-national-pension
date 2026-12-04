@@ -190,8 +190,22 @@
             </div>
           </div>
 
-          <div id="nps-actual-box" class="form-group hidden">
-            <label for="nps_actual_type_select">노령연금 실제 수급 유형 (8종)</label>
+          <div id="nps-actual-box" class="form-group hidden nps-actual-wrap">
+            <div class="dial-header">
+              <label for="nps_actual_type_select">노령연금 실제 수급 유형 (8종)</label>
+              <button type="button" id="nps-types-help-btn" class="nps-help-btn" aria-expanded="false" aria-label="노령연금 8종 설명 보기" title="노령연금 유형 설명">?</button>
+            </div>
+            <div id="nps-types-help-popover" class="nps-types-popover hidden" role="dialog" aria-label="노령연금 8종 유형 설명">
+              <div class="nps-popover-head">
+                <strong>노령연금 실제 수급 유형 안내</strong>
+                <button type="button" id="nps-types-help-close" class="nps-popover-close" aria-label="닫기">✕</button>
+              </div>
+              <ul class="nps-types-help-list">
+                {% for pt in pension_types %}
+                <li><strong>{{ pt.name }}</strong><span>{{ pt.description }}</span></li>
+                {% endfor %}
+              </ul>
+            </div>
             <select id="nps_actual_type_select" aria-label="노령연금 유형 선택">
               {% for pt in pension_types %}
               <option
