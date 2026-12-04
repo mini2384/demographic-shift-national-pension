@@ -3159,3 +3159,71 @@ body.intro-active {
 .nps-types-help-list span {
   color: var(--muted);
 }
+
+/* 우측 끝 이스터에그 ! 버튼 & 팝업 */
+.easter-egg-btn {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 90;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.84rem;
+  font-weight: 800;
+  box-shadow: var(--shadow);
+  cursor: pointer;
+  opacity: 0.68;
+  transition: opacity 0.15s, transform 0.15s, border-color 0.15s, color 0.15s, background 0.15s;
+}
+
+.easter-egg-btn:hover {
+  opacity: 1;
+  transform: scale(1.08);
+  border-color: var(--primary);
+  color: #ffffff;
+  background: var(--primary);
+}
+
+.easter-egg-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 9998;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(11, 17, 32, 0.42);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.easter-egg-card {
+  width: min(480px, 92vw);
+  padding: 20px 22px;
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: 0 22px 54px rgba(15, 23, 42, 0.25);
+  animation: formulaPopoverIn 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.easter-egg-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  font-size: 0.94rem;
+  color: var(--text);
+}
+
+.easter-egg-text {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.7;
+  color: var(--text);
+  word-break: keep-all;
+}

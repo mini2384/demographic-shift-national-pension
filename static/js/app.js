@@ -2329,3 +2329,29 @@ downloadBtn.addEventListener("click", () => {
   autoTimer = setTimeout(dismissIntro, 3400);
   splash.addEventListener("click", dismissIntro);
 })();
+
+// ---------------------------------------------------------------------------
+// 우측 끝 이스터에그 ! 버튼 팝업
+// ---------------------------------------------------------------------------
+(function initEasterEgg() {
+  const btn = document.getElementById("easter-egg-btn");
+  const modal = document.getElementById("easter-egg-modal");
+  const closeBtn = document.getElementById("easter-egg-close");
+  if (!btn || !modal) return;
+
+  const setOpen = (open) => {
+    modal.classList.toggle("hidden", !open);
+    btn.setAttribute("aria-expanded", open ? "true" : "false");
+  };
+
+  btn.addEventListener("click", () => setOpen(true));
+  closeBtn?.addEventListener("click", () => setOpen(false));
+  modal.addEventListener("click", (e) => {
+    if (e.target === modal) setOpen(false);
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !modal.classList.contains("hidden")) {
+      setOpen(false);
+    }
+  });
+})();

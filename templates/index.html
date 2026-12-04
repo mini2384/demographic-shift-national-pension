@@ -793,6 +793,20 @@
     </div>
   </div>
 
+  <!-- 우측 끝 이스터에그 ! 버튼 및 팝업 -->
+  <button type="button" id="easter-egg-btn" class="easter-egg-btn" aria-expanded="false" aria-label="프로젝트 기획 의도 보기" title="!">!</button>
+  <div id="easter-egg-modal" class="easter-egg-modal hidden" role="dialog" aria-modal="true" aria-label="프로젝트 기획 의도">
+    <div class="easter-egg-card">
+      <div class="easter-egg-head">
+        <strong>💡 이 앱의 기획 의도</strong>
+        <button type="button" id="easter-egg-close" class="nps-popover-close" aria-label="닫기">✕</button>
+      </div>
+      <p class="easter-egg-text">
+        [청년층]이 [고령화 심화로 부양 부담이 커지는 상황]에서 [국민연금 외에 개인연금을 얼마나 추가로 준비할지 결정]하기 어렵다. 우리 앱은 [공공데이터포털, 통계청 데이터]로 ['국민연금 단독 납입 시 예상 수령 수준'과 '개인연금 추가 납입병행했을 때의 노후 월 현금흐름']을 비교해 그 결정을 돕는다.
+      </p>
+    </div>
+  </div>
+
   <script>
     window.LIFE_EXPECTANCY_TABLE = {{ life_expectancy_table | tojson }};
     window.LIFE_SURVIVORS_TABLE = {{ life_survivors_table | tojson }};
