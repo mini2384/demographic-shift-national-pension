@@ -637,7 +637,9 @@ function syncLifeExpectancyToPayouts(recalc = true) {
 
 bindDialPair("current_age_dial", "current_age", null, (v) => `${v}세`);
 bindDialPair("retirement_age_dial", "retirement_age", null, (v) => `${v}세`, () => syncLifeExpectancyToPayouts(true));
-bindDialPair("life_expectancy_dial", "life_expectancy_age", null, (v) => `${v}세`);
+bindDialPair("life_expectancy_dial", "life_expectancy_age", null, (v) => `${v}세`, () => {
+  if (latestResult) updateLiveCompareAndCharts();
+});
 bindDialPair("inflation_rate_dial", "inflation_rate", null, (v) => `${Number(v).toFixed(1)}%`, handleInflationChange);
 bindDialPair("annual_return_dial", "annual_return_rate", null, (v) => `${Number(v).toFixed(1)}%`, handleAnnualReturnChange);
 bindDialPair("custom_monthly_dial", "custom_monthly_add", null, (v) => `${v}`, (v) => {
@@ -1226,14 +1228,16 @@ function updateLiveCompareAndCharts() {
   const npsF = getNpsFormulaParams();
   const npsStartAge = npsF.npsStartAge;
   const retireAge = npsF.retireAge;
-  const effLifeExp = m.life_expectancy_years + stressConfig.lifeDelta;
-  const endAge = Math.round(retireAge + effLifeExp);
+  const baseLifeAge = parseNumberInput(document.getElementById("life_expectancy_age")?.value) || Math.round(retireAge + m.life_expectancy_years);
+  const endAge = Math.max(retireAge + 1, baseLifeAge + stressConfig.lifeDelta);
+  const effLifeExp = Math.max(1, endAge - retireAge);
   const retireImmediateMonthly = retireAge < npsStartAge ? privDisplay : (npsDisplay + privDisplay);
   const npsMonths = Math.max(0, endAge - Math.max(retireAge, npsStartAge)) * 12;
   const irpMonthly = valueMode === "real" ? customSc.irp_only_real : customSc.irp_only_nom;
   const pensionSavingsMonthly = valueMode === "real" ? customSc.priv_only_real : customSc.priv_only_nom;
-  const irpMonths = extraCfg.irpMode === "lumpsum" ? 0 : extraCfg.irpYears * 12;
-  const privMonths = extraCfg.privYears * 12;
+  const maxAliveMonths = Math.max(0, endAge - retireAge) * 12;
+  const irpMonths = extraCfg.irpMode === "lumpsum" ? 0 : Math.min(maxAliveMonths, extraCfg.irpYears * 12);
+  const privMonths = Math.min(maxAliveMonths, extraCfg.privYears * 12);
   const lifetimeTotal = (npsDisplay * npsMonths) + (irpMonthly * irpMonths) + (pensionSavingsMonthly * privMonths);
 
   // 현행(baseline) 대비 스트레스 영향 비교 계산
@@ -1418,15 +1422,16 @@ function renderTimelineChart(customSc, npsDisplay, npsStartAge, targetDisplay) {
   const irpMonthly = valueMode === "real" ? customSc.irp_only_real : customSc.irp_only_nom;
   const privMonthly = valueMode === "real" ? customSc.priv_only_real : customSc.priv_only_nom;
 
-  const startAge = Math.min(p.retirement_age, npsStartAge);
-  const lifeAgeInput = parseNumberInput(document.getElementById("life_expectancy_age")?.value) || 90;
-  const endAge = Math.max(90, lifeAgeInput, p.retirement_age + extra.privYears, p.retirement_age + extra.irpYears);
+  const effRetireAge = npsF.retireAge;
+  const startAge = Math.min(effRetireAge, npsStartAge);
+  const lifeAgeInput = parseNumberInput(document.getElementById("life_expectancy_age")?.value) || Math.round(effRetireAge + latestResult.core_metrics.life_expectancy_years);
+  const endAge = Math.max(startAge + 1, lifeAgeInput + stressConfig.lifeDelta);
 
   const timeline = [];
   for (let age = startAge; age <= endAge; age++) {
     const nps = age >= npsStartAge ? npsDisplay : 0;
-    const irp = (extra.irpMode !== "lumpsum" && age >= p.retirement_age && age < p.retirement_age + extra.irpYears) ? irpMonthly : 0;
-    const priv = (age >= p.retirement_age && age < p.retirement_age + extra.privYears) ? privMonthly : 0;
+    const irp = (extra.irpMode !== "lumpsum" && age >= effRetireAge && age < effRetireAge + extra.irpYears) ? irpMonthly : 0;
+    const priv = (age >= effRetireAge && age < effRetireAge + extra.privYears) ? privMonthly : 0;
     timeline.push({ age, nps, irp, priv, total: nps + irp + priv });
   }
 
