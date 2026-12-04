@@ -795,6 +795,7 @@
 
   <script>
     window.LIFE_EXPECTANCY_TABLE = {{ life_expectancy_table | tojson }};
+    window.LIFE_SURVIVORS_TABLE = {{ life_survivors_table | tojson }};
   </script>
   <script src="{{ url_for('static', filename='js/app.js') }}"></script>
 </body>

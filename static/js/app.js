@@ -569,6 +569,41 @@ function getLifeTableInfo(retireAge, gender) {
   return { exactYears, payoutYears, expectedAge };
 }
 
+function getSurvivalProbAtEnd(retireAge, payoutYears, gender) {
+  const sTable = window.LIFE_SURVIVORS_TABLE || {};
+  const gMap = sTable[gender] || sTable["전체"] || {};
+  const lRetire = Number(gMap[String(retireAge)] ?? gMap[retireAge] ?? gMap["65"] ?? 91814);
+  const endAge = retireAge + payoutYears;
+  if (lRetire <= 0) return { endAge, probPct: 0 };
+  if (endAge > 100) return { endAge, probPct: 0 };
+  const lEnd = Number(gMap[String(endAge)] ?? gMap[endAge] ?? 0);
+  const probPct = Number(((lEnd / lRetire) * 100).toFixed(1));
+  return { endAge, probPct };
+}
+
+function updatePayoutLifeHints() {
+  const retireAge = parseNumberInput(document.getElementById("retirement_age")?.value) || 65;
+  const gender = document.getElementById("gender")?.value || "전체";
+  const info = getLifeTableInfo(retireAge, gender);
+
+  const pairs = [
+    ["irp_payout_years", "irp_sync_life", "irp-life-hint"],
+    ["private_payout_years", "private_sync_life", "private-life-hint"],
+  ];
+
+  pairs.forEach(([inputId, syncId, hintId]) => {
+    const hintEl = document.getElementById(hintId);
+    if (!hintEl) return;
+    const years = parseNumberInput(document.getElementById(inputId)?.value) || info.payoutYears;
+    const isSynced = Boolean(document.getElementById(syncId)?.checked);
+    const { endAge, probPct } = getSurvivalProbAtEnd(retireAge, years, gender);
+    const endLabel = endAge > 100 ? "100세 초과" : `만 ${endAge}세`;
+    hintEl.innerHTML = isSynced
+      ? `📊 2024 생명표 기본값 <strong>${info.payoutYears}년</strong> 적용 중 (${info.exactYears.toFixed(1)}년) · ${endLabel} 생존확률 <strong>${probPct}%</strong>`
+      : `📊 2024 생명표 기본값 ${info.payoutYears}년 · 현재 ${years}년(${endLabel} 종료) 생존확률 <strong>${probPct}%</strong>`;
+  });
+}
+
 function syncLifeExpectancyToPayouts(recalc = true) {
   const retireAge = parseNumberInput(document.getElementById("retirement_age")?.value) || 65;
   const gender = document.getElementById("gender")?.value || "전체";
@@ -580,22 +615,20 @@ function syncLifeExpectancyToPayouts(recalc = true) {
   if (lifeDial) lifeDial.value = info.expectedAge;
 
   const irpSync = document.getElementById("irp_sync_life");
-  const irpHint = document.getElementById("irp-life-hint");
   if (irpSync?.checked) {
     setNumericInputValue(document.getElementById("irp_payout_years"), info.payoutYears);
     const d = document.getElementById("irp_years_dial");
     if (d) d.value = info.payoutYears;
-    if (irpHint) irpHint.textContent = `2024 생명표 ${retireAge}세(${gender}) 기대여명 ${info.exactYears.toFixed(1)}년 반영`;
   }
 
   const privSync = document.getElementById("private_sync_life");
-  const privHint = document.getElementById("private-life-hint");
   if (privSync?.checked) {
     setNumericInputValue(document.getElementById("private_payout_years"), info.payoutYears);
     const d = document.getElementById("private_years_dial");
     if (d) d.value = info.payoutYears;
-    if (privHint) privHint.textContent = `2024 생명표 ${retireAge}세(${gender}) 기대여명 ${info.exactYears.toFixed(1)}년 반영`;
   }
+
+  updatePayoutLifeHints();
 
   if (recalc) {
     recalculateNpsLive();
@@ -616,18 +649,16 @@ bindDialPair("irp_balance_dial", "irp_current_balance", null, (v) => `${v}`, han
 bindDialPair("irp_return_dial", "irp_return_rate", null, (v) => `${v}`, handleExtraAssetChange);
 bindDialPair("irp_years_dial", "irp_payout_years", null, (v) => `${v}`, () => {
   const irpSync = document.getElementById("irp_sync_life");
-  const irpHint = document.getElementById("irp-life-hint");
   if (irpSync) irpSync.checked = false;
-  if (irpHint) irpHint.textContent = "사용자 직접 설정 (생명표 연동 해제)";
+  updatePayoutLifeHints();
   handleExtraAssetChange();
 });
 bindDialPair("private_balance_dial", "private_current_balance", null, (v) => `${v}`, handleExtraAssetChange);
 bindDialPair("insurance_balance_dial", "insurance_balance", null, (v) => `${v}`, handleExtraAssetChange);
 bindDialPair("private_years_dial", "private_payout_years", null, (v) => `${v}`, () => {
   const privSync = document.getElementById("private_sync_life");
-  const privHint = document.getElementById("private-life-hint");
   if (privSync) privSync.checked = false;
-  if (privHint) privHint.textContent = "사용자 직접 설정 (생명표 연동 해제)";
+  updatePayoutLifeHints();
   handleExtraAssetChange();
 });
 
@@ -636,16 +667,14 @@ document.getElementById("irp_sync_life")?.addEventListener("change", (e) => {
   if (e.target.checked) {
     syncLifeExpectancyToPayouts(true);
   } else {
-    const irpHint = document.getElementById("irp-life-hint");
-    if (irpHint) irpHint.textContent = "사용자 직접 설정 (생명표 연동 해제)";
+    updatePayoutLifeHints();
   }
 });
 document.getElementById("private_sync_life")?.addEventListener("change", (e) => {
   if (e.target.checked) {
     syncLifeExpectancyToPayouts(true);
   } else {
-    const privHint = document.getElementById("private-life-hint");
-    if (privHint) privHint.textContent = "사용자 직접 설정 (생명표 연동 해제)";
+    updatePayoutLifeHints();
   }
 });
 

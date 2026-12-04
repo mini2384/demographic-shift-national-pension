@@ -780,6 +780,7 @@ def index():
         "index.html",
         pension_types=pension_types,
         life_expectancy_table=LIFE_DATA["life_expectancy"],
+        life_survivors_table=LIFE_DATA["survivors"],
         nps_meta={
             "source": NPS_DATA["source"],
             "period_range": NPS_DATA["period_range"],
