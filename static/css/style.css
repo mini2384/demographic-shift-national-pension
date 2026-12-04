@@ -2860,3 +2860,73 @@ body.intro-active {
 .life-cmp-item.is-life strong {
   color: var(--accent);
 }
+
+.nps-calc-mode-btn {
+  padding: 9px 10px;
+  border: 1.5px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface-alt);
+  color: var(--text);
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.nps-calc-mode-btn.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+}
+
+.nps-actual-meta {
+  display: block;
+  margin-top: 6px;
+  font-size: 0.78rem;
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.nps-story-box {
+  padding: 9px 11px;
+  margin-bottom: 10px;
+  border-radius: 9px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 0.79rem;
+  line-height: 1.45;
+  color: var(--text);
+}
+
+.type-bar-row.is-clickable {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 5px 7px;
+  cursor: pointer;
+  color: inherit;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.type-bar-row.is-clickable:hover {
+  background: var(--surface);
+  border-color: var(--border);
+}
+
+.type-bar-row.is-clickable.is-selected {
+  background: var(--surface);
+  border-color: var(--primary);
+}
+
+.type-growth-pill {
+  font-style: normal;
+  font-size: 0.69rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(37, 99, 235, 0.1);
+  color: var(--primary);
+  margin-left: 4px;
+}

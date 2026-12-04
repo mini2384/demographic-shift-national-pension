@@ -183,41 +183,68 @@
         <!-- TAB 2: 국민연금 -->
         <div id="tab-nps" class="tab-panel hidden">
           <div class="form-group">
-            <label for="nps_months_input">국민연금 가입월수</label>
-            <div class="input-unit-row">
-              <input type="text" inputmode="numeric" data-comma-input="true" id="nps_months_input" min="120" max="480" step="12" value="240" />
-              <span class="unit-label">개월</span>
+            <label>국민연금 계산 기준</label>
+            <div class="receive-mode-grid two-col" role="group" aria-label="국민연금 계산 기준 선택">
+              <button type="button" class="nps-calc-mode-btn active" data-npscalc="formula">내 소득 법정산식</button>
+              <button type="button" class="nps-calc-mode-btn" data-npscalc="actual">원자료 실제 평균(CSV)</button>
             </div>
-            <input type="range" id="nps_months_slider" class="living-dial" min="120" max="480" step="12" value="240" />
-            <small id="nps-months-display">20년 가입</small>
           </div>
 
-          <div class="form-group">
-            <div class="dial-header">
-              <label for="avg_monthly_income">평균 소득월액 (B값 · 세전 기준)</label>
-              <span id="nps-amount-badge" class="dial-badge">정상수령</span>
-            </div>
-            <div class="input-unit-row">
-              <input type="text" inputmode="numeric" data-comma-input="true" id="avg_monthly_income" name="avg_monthly_income" min="0" max="20000000" step="100000" value="3500000" required />
-              <span class="unit-label">원</span>
-            </div>
-            <input type="range" id="avg_income_dial" class="living-dial" min="500000" max="7000000" step="100000" value="3500000" aria-label="평균 소득월액(B값) 다이얼" />
-            <input type="hidden" id="pension_type" name="pension_type" value="완전노령연금" />
-            <div class="preset-buttons" role="group" aria-label="평균 소득월액 빠른 선택">
-              <button type="button" class="income-preset-btn" data-income="2500000">250만</button>
-              <button type="button" class="income-preset-btn active" data-income="3500000">350만</button>
-              <button type="button" class="income-preset-btn" data-income="4500000">450만</button>
-              <button type="button" class="income-preset-btn" data-income="5500000">550만</button>
-            </div>
-            <small>세전 월 급여(비과세 제외) 기준이며, 국민연금법 제51조 기준소득월액(하한 39만 ~ 상한 637만 원)이 자동 적용됩니다.</small>
+          <div id="nps-actual-box" class="form-group hidden">
+            <label for="nps_actual_type_select">노령연금 실제 수급 유형 (8종)</label>
+            <select id="nps_actual_type_select" aria-label="노령연금 유형 선택">
+              {% for pt in pension_types %}
+              <option
+                value="{{ pt.name }}"
+                data-avg="{{ pt.avg_monthly }}"
+                data-recipients="{{ pt.recipients }}"
+                data-share="{{ pt.share_pct }}"
+                data-growth="{{ pt.growth_pct }}"
+                {% if pt.name == '완전노령연금' %}selected{% endif %}
+              >{{ pt.name }} — 월 {{ "{:,}".format(pt.avg_monthly) }}원</option>
+              {% endfor %}
+            </select>
+            <small id="nps-actual-type-meta" class="nps-actual-meta">-</small>
           </div>
 
-          <div class="form-group">
-            <label>수령 방식</label>
-            <div class="receive-mode-grid" role="group" aria-label="국민연금 수령 방식">
-              <button type="button" class="receive-mode-btn" data-mode="early">조기수령 (연 -6%)</button>
-              <button type="button" class="receive-mode-btn active" data-mode="normal">정상수령 (65세)</button>
-              <button type="button" class="receive-mode-btn" data-mode="deferred">연기수령 (연 +7.2%)</button>
+          <div id="nps-formula-fields">
+            <div class="form-group">
+              <label for="nps_months_input">국민연금 가입월수</label>
+              <div class="input-unit-row">
+                <input type="text" inputmode="numeric" data-comma-input="true" id="nps_months_input" min="120" max="480" step="12" value="240" />
+                <span class="unit-label">개월</span>
+              </div>
+              <input type="range" id="nps_months_slider" class="living-dial" min="120" max="480" step="12" value="240" />
+              <small id="nps-months-display">20년 가입</small>
+            </div>
+
+            <div class="form-group">
+              <div class="dial-header">
+                <label for="avg_monthly_income">평균 소득월액 (B값 · 세전 기준)</label>
+                <span id="nps-amount-badge" class="dial-badge">정상수령</span>
+              </div>
+              <div class="input-unit-row">
+                <input type="text" inputmode="numeric" data-comma-input="true" id="avg_monthly_income" name="avg_monthly_income" min="0" max="20000000" step="100000" value="3500000" required />
+                <span class="unit-label">원</span>
+              </div>
+              <input type="range" id="avg_income_dial" class="living-dial" min="500000" max="7000000" step="100000" value="3500000" aria-label="평균 소득월액(B값) 다이얼" />
+              <input type="hidden" id="pension_type" name="pension_type" value="완전노령연금" />
+              <div class="preset-buttons" role="group" aria-label="평균 소득월액 빠른 선택">
+                <button type="button" class="income-preset-btn" data-income="2500000">250만</button>
+                <button type="button" class="income-preset-btn active" data-income="3500000">350만</button>
+                <button type="button" class="income-preset-btn" data-income="4500000">450만</button>
+                <button type="button" class="income-preset-btn" data-income="5500000">550만</button>
+              </div>
+              <small>세전 월 급여(비과세 제외) 기준이며, 국민연금법 제51조 기준소득월액(하한 39만 ~ 상한 637만 원)이 자동 적용됩니다.</small>
+            </div>
+
+            <div class="form-group">
+              <label>수령 방식</label>
+              <div class="receive-mode-grid" role="group" aria-label="국민연금 수령 방식">
+                <button type="button" class="receive-mode-btn" data-mode="early">조기수령 (연 -6%)</button>
+                <button type="button" class="receive-mode-btn active" data-mode="normal">정상수령 (65세)</button>
+                <button type="button" class="receive-mode-btn" data-mode="deferred">연기수령 (연 +7.2%)</button>
+              </div>
             </div>
           </div>
 
@@ -645,7 +672,8 @@
                 <svg id="nps-trend-svg" viewBox="0 0 360 115" role="img" aria-label="최근 12개월 노령연금 수급자 수 추이"></svg>
               </div>
               <div class="type-compare-wrap">
-                <strong class="sub-block-title">실제 수급자 유형별 월평균 (원자료 기준)</strong>
+                <strong class="sub-block-title">노령연금 8개 유형 탐색 <small>(클릭 시 해당 원자료 평균으로 시뮬레이션 반영)</small></strong>
+                <div id="nps-selected-story" class="nps-story-box">-</div>
                 <div id="nps-type-bars" class="type-bars-list"></div>
               </div>
             </div>

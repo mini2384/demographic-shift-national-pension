@@ -122,14 +122,24 @@ def load_nps_summary() -> dict:
                 "avg_monthly": round(p_amt / p_cnt) if p_cnt > 0 else 0,
             })
 
+        first_cnt = trend[0]["recipients"] if trend else cnt
+        last_cnt = trend[-1]["recipients"] if trend else cnt
+        g_cnt = last_cnt - first_cnt
+        g_pct = round((g_cnt / first_cnt) * 100, 1) if first_cnt > 0 else 0.0
+
         records[name] = {
             "name": name,
             "description": PENSION_TYPE_DESCRIPTIONS.get(name, ""),
             "recipients": cnt,
             "total_amount": int(amt),
             "avg_monthly": avg_monthly,
+            "growth_count": g_cnt,
+            "growth_pct": g_pct,
             "trend": trend,
         }
+
+    for rec in records.values():
+        rec["share_pct"] = round((rec["recipients"] / total_cnt) * 100, 1) if total_cnt > 0 else 0.0
 
     overall_trend = []
     for p in periods:
@@ -154,6 +164,9 @@ def load_nps_summary() -> dict:
         "recipients": total_cnt,
         "total_amount": int(total_amt),
         "avg_monthly": round(total_amt / total_cnt) if total_cnt > 0 else 0,
+        "growth_count": recipient_growth_count,
+        "growth_pct": recipient_growth_pct,
+        "share_pct": 100.0,
         "trend": overall_trend,
     }
 
@@ -252,6 +265,9 @@ def validate_inputs(payload: dict) -> tuple[dict | None, str | None]:
         pension_type = "완전노령연금"
     if nps_receive_mode not in ("early", "normal", "deferred"):
         nps_receive_mode = "normal"
+    nps_calc_mode = str(payload.get("nps_calc_mode", "formula")).strip()
+    if nps_calc_mode not in ("formula", "actual"):
+        nps_calc_mode = "formula"
     salary_bracket = str(payload.get("salary_bracket", "5500_under")).strip()
     explanation_level = str(payload.get("explanation_level", "intermediate")).strip()
 
@@ -289,6 +305,7 @@ def validate_inputs(payload: dict) -> tuple[dict | None, str | None]:
         "avg_monthly_income": avg_monthly_income,
         "nps_months": nps_months,
         "nps_receive_mode": nps_receive_mode,
+        "nps_calc_mode": nps_calc_mode,
         "target_monthly_living": target_monthly_living,
         "salary_bracket": salary_bracket,
         "explanation_level": explanation_level,
@@ -359,9 +376,11 @@ def run_simulation(params: dict) -> dict:
     annual_return = params["annual_return_rate"] / 100.0
     inflation = params["inflation_rate"] / 100.0
 
-    # 1) 국민연금 수령액 (국민연금법 제51조 범용 기본연금액 산식)
+    # 1) 국민연금 수령액 (원자료 실제 평균 모드 vs 국민연금법 제51조 법정 산식)
     nps_record = NPS_DATA["records"][pension_type]
-    if params.get("avg_monthly_income") is not None:
+    if params.get("nps_calc_mode") == "actual":
+        nps_monthly = nps_record["avg_monthly"]
+    elif params.get("avg_monthly_income") is not None:
         nps_monthly = calc_statutory_nps_monthly(
             params["avg_monthly_income"],
             params["nps_months"],
@@ -520,15 +539,23 @@ def run_simulation(params: dict) -> dict:
     user_priv_life_nom = calc_life_annuity_monthly(user_priv_nest_nom, retirement_age, gender)
     user_priv_life_real = round(user_priv_life_nom / inflation_factor)
 
-    compare_types = []
-    for t_name in ("완전노령연금", "감액노령연금", "조기노령연금", "전체 평균"):
-        rec = NPS_DATA["records"].get(t_name)
-        if rec:
-            compare_types.append({
-                "name": t_name,
-                "avg_monthly": rec["avg_monthly"],
-                "recipients": rec["recipients"],
-            })
+    all_types = [
+        {
+            "name": rec["name"],
+            "description": rec["description"],
+            "avg_monthly": rec["avg_monthly"],
+            "recipients": rec["recipients"],
+            "share_pct": rec["share_pct"],
+            "growth_count": rec["growth_count"],
+            "growth_pct": rec["growth_pct"],
+            "trend": rec["trend"],
+        }
+        for k, rec in NPS_DATA["records"].items()
+        if k != "전체 평균"
+    ]
+    all_types.sort(key=lambda x: x["recipients"], reverse=True)
+
+    compare_types = all_types[:4]
 
     survival_milestones = calc_survival_milestones(retirement_age, gender)
     priv_end_age = retirement_age + params["private_payout_years"]
@@ -569,6 +596,7 @@ def run_simulation(params: dict) -> dict:
                 "latest_period": NPS_DATA["latest_period"],
                 "overall_trend": NPS_DATA["overall_trend"],
                 "type_comparison": compare_types,
+                "all_types": all_types,
             },
             "longevity": {
                 "gender": gender,
@@ -737,8 +765,16 @@ def generate_ai_report(sim_result: dict) -> tuple[str, str]:
 @app.route("/", methods=["GET"])
 def index():
     pension_types = [
-        {"name": k, "description": v["description"], "avg_monthly": v["avg_monthly"]}
+        {
+            "name": k,
+            "description": v["description"],
+            "avg_monthly": v["avg_monthly"],
+            "recipients": v["recipients"],
+            "share_pct": v.get("share_pct", 0.0),
+            "growth_pct": v.get("growth_pct", 0.0),
+        }
         for k, v in NPS_DATA["records"].items()
+        if k != "전체 평균"
     ]
     return render_template(
         "index.html",

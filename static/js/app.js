@@ -19,6 +19,7 @@ let isSubmitting = false;
 let selectedDepletionMonthlyAdd = 300000;
 let valueMode = "real"; // "real" (물가반영 실질가치, 기본) | "nominal" (명목가치)
 let stressMode = "baseline"; // "baseline" | "delay_2y" | "cut_15"
+let npsCalcMode = "formula"; // "formula" (법정산식) | "actual" (원자료 실제 평균)
 
 const targetLivingInput = document.getElementById("target_monthly_living");
 const targetLivingDial = document.getElementById("target_living_dial");
@@ -540,6 +541,61 @@ const avgIncomeInput = document.getElementById("avg_monthly_income");
 const avgIncomeDial = document.getElementById("avg_income_dial");
 const npsAmountBadge = document.getElementById("nps-amount-badge");
 
+const npsActualSelect = document.getElementById("nps_actual_type_select");
+const npsActualBox = document.getElementById("nps-actual-box");
+const npsFormulaFields = document.getElementById("nps-formula-fields");
+const npsActualMeta = document.getElementById("nps-actual-type-meta");
+
+function getActualTypeMeta(typeName) {
+  const allTypes = latestResult?.demographic_insights?.nps_benchmark?.all_types;
+  if (allTypes) {
+    const found = allTypes.find((t) => t.name === typeName);
+    if (found) return found;
+  }
+  const opt = Array.from(npsActualSelect?.options || []).find((o) => o.value === typeName);
+  if (opt) {
+    return {
+      name: opt.value,
+      avg_monthly: Number(opt.dataset.avg || 0),
+      recipients: Number(opt.dataset.recipients || 0),
+      share_pct: Number(opt.dataset.share || 0),
+      growth_pct: Number(opt.dataset.growth || 0),
+    };
+  }
+  return { name: "완전노령연금", avg_monthly: 1110000, recipients: 0, share_pct: 0, growth_pct: 0 };
+}
+
+function updateActualTypeMetaUI() {
+  if (!npsActualSelect || !npsActualMeta) return;
+  const info = getActualTypeMeta(npsActualSelect.value);
+  const manCnt = Math.round(info.recipients / 10000).toLocaleString("ko-KR");
+  const sign = info.growth_pct >= 0 ? "+" : "";
+  npsActualMeta.textContent = `수급자 ${manCnt}만 명(${info.share_pct}%) · 1년 증감 ${sign}${info.growth_pct}% · 월평균 ${formatWon(info.avg_monthly)}`;
+}
+
+function setNpsCalcMode(mode, syncOnly = false) {
+  npsCalcMode = mode === "actual" ? "actual" : "formula";
+  document.querySelectorAll(".nps-calc-mode-btn").forEach((b) => {
+    b.classList.toggle("active", b.dataset.npscalc === npsCalcMode);
+  });
+  if (npsActualBox) npsActualBox.classList.toggle("hidden", npsCalcMode !== "actual");
+  if (npsFormulaFields) npsFormulaFields.classList.toggle("hidden", npsCalcMode === "actual");
+  updateActualTypeMetaUI();
+  if (!syncOnly) recalculateNpsLive();
+}
+
+document.querySelectorAll(".nps-calc-mode-btn").forEach((btn) => {
+  btn.addEventListener("click", () => setNpsCalcMode(btn.dataset.npscalc));
+});
+
+if (npsActualSelect) {
+  npsActualSelect.addEventListener("change", () => {
+    updateActualTypeMetaUI();
+    if (npsCalcMode === "actual") recalculateNpsLive();
+  });
+  updateActualTypeMetaUI();
+}
+
 function getNpsFormulaParams() {
   const bParsed = parseNumberInput(avgIncomeInput?.value);
   const bRaw = Math.max(0, Number.isNaN(bParsed) ? 3500000 : bParsed);
@@ -569,14 +625,23 @@ function getNpsFormulaParams() {
     npsStartAge = 65 + shiftYears;
   }
 
+  let selectedType = pensionTypeInput?.value || "완전노령연금";
   const annualBasic = NPS_STATUTORY_COEFF * (NPS_A_VALUE_2026 + bVal) * payRate;
   let npsMonthly = Math.round((annualBasic / 12) * modeFactor);
+
+  if (npsCalcMode === "actual" && npsActualSelect) {
+    selectedType = npsActualSelect.value;
+    const actualInfo = getActualTypeMeta(selectedType);
+    npsMonthly = actualInfo.avg_monthly;
+    npsStartAge = selectedType.includes("조기") ? 60 : 65;
+  }
+
   if (stressMode === "delay_2y") {
     npsStartAge += 2;
   } else if (stressMode === "cut_15") {
     npsMonthly = Math.round(npsMonthly * 0.85);
   }
-  return { bRaw, bVal, months, years, payRate, mode, modeFactor, shiftYears, npsStartAge, npsMonthly };
+  return { bRaw, bVal, months, years, payRate, mode, modeFactor, shiftYears, npsStartAge, npsMonthly, selectedType };
 }
 
 const STRESS_DESCS = {
@@ -927,16 +992,27 @@ function updateLiveCompareAndCharts() {
       : "정상수령";
 
   document.getElementById("pillar-nps-val").textContent = formatManWon(npsDisplay);
-  document.getElementById("pillar-nps-sub").textContent = valueMode === "real"
-    ? `${npsStartAge}세 개시 · ${modeKorean}${stressMode === "cut_15" ? " (-15% 적용)" : ""}`
-    : `${npsStartAge}세 개시 · 물가 ${p.inflation_rate}% 연동`;
+  if (npsCalcMode === "actual") {
+    document.getElementById("pillar-nps-sub").textContent =
+      `${npsStartAge}세 개시 · ${npsF.selectedType} (원자료)${stressMode === "cut_15" ? " (-15%)" : ""}`;
+  } else {
+    document.getElementById("pillar-nps-sub").textContent = valueMode === "real"
+      ? `${npsStartAge}세 개시 · ${modeKorean}${stressMode === "cut_15" ? " (-15% 적용)" : ""}`
+      : `${npsStartAge}세 개시 · 물가 ${p.inflation_rate}% 연동`;
+  }
 
   const benchEl = document.getElementById("pillar-nps-benchmark");
   const bench = latestResult.demographic_insights?.nps_benchmark;
   if (benchEl && bench) {
-    const refAvg = bench.full_type_avg || bench.overall_avg;
-    const ratioPct = refAvg > 0 ? Math.round((npsReal / refAvg) * 100) : 0;
-    benchEl.textContent = `실제 완전노령 평균(${formatManWon(refAvg)})의 ${ratioPct}%`;
+    if (npsCalcMode === "actual") {
+      const info = getActualTypeMeta(npsF.selectedType);
+      const sign = info.growth_pct >= 0 ? "+" : "";
+      benchEl.textContent = `수급자 ${Math.round(info.recipients / 10000).toLocaleString("ko-KR")}만명(${info.share_pct}%) · 1년 ${sign}${info.growth_pct}%`;
+    } else {
+      const refAvg = bench.full_type_avg || bench.overall_avg;
+      const ratioPct = refAvg > 0 ? Math.round((npsReal / refAvg) * 100) : 0;
+      benchEl.textContent = `실제 완전노령 평균(${formatManWon(refAvg)})의 ${ratioPct}%`;
+    }
   }
 
   const privLifeSub = document.getElementById("pillar-priv-life-sub");
@@ -1373,25 +1449,56 @@ function renderDemographicInsights(res) {
     renderNpsTrendSvg(bench.overall_trend);
 
     const barsEl = document.getElementById("nps-type-bars");
-    if (barsEl && bench.type_comparison) {
-      const maxAvg = Math.max(...bench.type_comparison.map((t) => t.avg_monthly), 1);
-      barsEl.innerHTML = bench.type_comparison
+    const storyEl = document.getElementById("nps-selected-story");
+    const typeList = bench.all_types || bench.type_comparison || [];
+    const activeTypeName = npsCalcMode === "actual" && npsActualSelect
+      ? npsActualSelect.value
+      : (pensionTypeInput?.value || "완전노령연금");
+
+    if (storyEl && typeList.length > 0) {
+      const activeInfo = typeList.find((t) => t.name === activeTypeName) || typeList[0];
+      const manCnt = Math.round(activeInfo.recipients / 10000).toLocaleString("ko-KR");
+      const sign = (activeInfo.growth_pct || 0) >= 0 ? "+" : "";
+      const fullAvg = bench.full_type_avg || activeInfo.avg_monthly;
+      const diffMan = Math.round((activeInfo.avg_monthly - fullAvg) / 10000);
+      const diffTxt = activeInfo.name === "완전노령연금"
+        ? "가장 높은 수급 그룹"
+        : `완전노령 대비 ${diffMan >= 0 ? "+" : ""}${diffMan.toLocaleString("ko-KR")}만 원`;
+      storyEl.innerHTML = `<strong>${activeInfo.name}</strong> · 수급자 <b>${manCnt}만명(${activeInfo.share_pct ?? "-"}%)</b> · 1년 <b>${sign}${activeInfo.growth_pct ?? 0}%</b> · 월 <b>${formatManWon(activeInfo.avg_monthly)}</b> (${diffTxt})`;
+      if (npsCalcMode === "actual" && activeInfo.trend && activeInfo.trend.length >= 2) {
+        renderNpsTrendSvg(activeInfo.trend);
+      }
+    }
+
+    if (barsEl && typeList.length > 0) {
+      const maxAvg = Math.max(...typeList.map((t) => t.avg_monthly), 1);
+      barsEl.innerHTML = typeList
         .map((t) => {
           const wPct = Math.round((t.avg_monthly / maxAvg) * 100);
-          const isFull = t.name === "완전노령연금";
+          const isSelected = t.name === activeTypeName;
+          const sign = (t.growth_pct || 0) >= 0 ? "+" : "";
+          const manCnt = Math.round(t.recipients / 10000).toLocaleString("ko-KR");
           return `
-            <div class="type-bar-row">
+            <button type="button" class="type-bar-row is-clickable ${isSelected ? "is-selected" : ""}" data-type="${t.name}">
               <div class="type-bar-meta">
-                <span>${t.name}</span>
-                <strong>월 ${formatManWon(t.avg_monthly)} <small>(${Math.round(t.recipients / 10000).toLocaleString("ko-KR")}만명)</small></strong>
+                <span>${t.name} <em class="type-growth-pill">${sign}${t.growth_pct ?? 0}%</em></span>
+                <strong>월 ${formatManWon(t.avg_monthly)} <small>(${manCnt}만명 · ${t.share_pct ?? 0}%)</small></strong>
               </div>
               <div class="type-bar-track">
-                <div class="type-bar-fill ${isFull ? "is-full" : ""}" style="width: ${wPct}%"></div>
+                <div class="type-bar-fill ${t.name === "완전노령연금" ? "is-full" : ""}" style="width: ${wPct}%"></div>
               </div>
-            </div>
+            </button>
           `;
         })
         .join("");
+
+      barsEl.querySelectorAll(".type-bar-row").forEach((rowBtn) => {
+        rowBtn.addEventListener("click", () => {
+          const chosen = rowBtn.dataset.type;
+          if (npsActualSelect) npsActualSelect.value = chosen;
+          setNpsCalcMode("actual");
+        });
+      });
     }
   }
 
@@ -1793,10 +1900,11 @@ form.addEventListener("submit", async (e) => {
     current_age: parseNumberInput(document.getElementById("current_age").value),
     retirement_age: parseNumberInput(document.getElementById("retirement_age").value),
     gender: document.getElementById("gender").value,
-    pension_type: document.getElementById("pension_type").value,
+    pension_type: npsF.selectedType,
     avg_monthly_income: npsF.bVal,
     nps_months: npsF.months,
     nps_receive_mode: npsF.mode,
+    nps_calc_mode: npsCalcMode,
     irp_current_balance: extra.irpBalance,
     irp_return_rate: extra.irpRate,
     irp_payout_years: extra.irpYears,
