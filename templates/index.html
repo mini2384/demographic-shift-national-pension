@@ -194,7 +194,7 @@
 
           <div class="form-group">
             <div class="dial-header">
-              <label for="avg_monthly_income">평균 소득월액 (B값)</label>
+              <label for="avg_monthly_income">평균 소득월액 (B값 · 세전 기준)</label>
               <span id="nps-amount-badge" class="dial-badge">정상수령</span>
             </div>
             <div class="input-unit-row">
@@ -209,7 +209,7 @@
               <button type="button" class="income-preset-btn" data-income="4500000">450만</button>
               <button type="button" class="income-preset-btn" data-income="5500000">550만</button>
             </div>
-            <small>국민연금법 제51조 기준소득월액(하한 39만 ~ 상한 637만 원)이 자동 적용됩니다.</small>
+            <small>세전 월 급여(비과세 제외) 기준이며, 국민연금법 제51조 기준소득월액(하한 39만 ~ 상한 637만 원)이 자동 적용됩니다.</small>
           </div>
 
           <div class="form-group">
@@ -434,12 +434,12 @@
           <div class="pension-hero-card">
             <div class="pension-hero-kpis">
               <div class="hero-kpi">
-                <span class="hero-kpi-label">은퇴 직후 월수령액</span>
+                <span class="hero-kpi-label">은퇴 직후 월수령액 (국민 세전 · 사적 세후)</span>
                 <strong id="hero-retire-monthly" class="hero-kpi-val">-</strong>
                 <small id="hero-retire-sub" class="hero-kpi-sub">-</small>
               </div>
               <div class="hero-kpi">
-                <span class="hero-kpi-label">평생 총 수령액 (세후)</span>
+                <span class="hero-kpi-label">평생 총 수령액 (국민 세전 · 사적 세후)</span>
                 <strong id="hero-lifetime-total" class="hero-kpi-val">-</strong>
                 <small id="hero-lifetime-sub" class="hero-kpi-sub">-</small>
               </div>
@@ -454,7 +454,7 @@
           <div class="pillar-cards-grid">
             <article class="pillar-card pillar-nps">
               <div class="pillar-top-row">
-                <span class="pillar-name">국민연금</span>
+                <span class="pillar-name">국민연금 (세전)</span>
                 <button type="button" class="formula-toggle-btn" data-ftarget="pillar-nps-detail" aria-expanded="false">ⓘ 계산 근거 ▾</button>
               </div>
               <strong id="pillar-nps-val" class="pillar-val">-</strong>
@@ -463,7 +463,7 @@
             </article>
             <article class="pillar-card pillar-irp">
               <div class="pillar-top-row">
-                <span class="pillar-name">퇴직연금 (IRP)</span>
+                <span class="pillar-name">퇴직연금 (IRP · 세후)</span>
                 <button type="button" class="formula-toggle-btn" data-ftarget="pillar-irp-detail" aria-expanded="false">ⓘ 계산 근거 ▾</button>
               </div>
               <strong id="pillar-irp-val" class="pillar-val">-</strong>
@@ -472,7 +472,7 @@
             </article>
             <article class="pillar-card pillar-private">
               <div class="pillar-top-row">
-                <span class="pillar-name">개인연금 (연금저축)</span>
+                <span class="pillar-name">개인연금 (연금저축 · 세후)</span>
                 <button type="button" class="formula-toggle-btn" data-ftarget="pillar-priv-detail" aria-expanded="false">ⓘ 계산 근거 ▾</button>
               </div>
               <strong id="pillar-priv-val" class="pillar-val">-</strong>
@@ -490,9 +490,9 @@
 
           <div class="timeline-legend" aria-label="타임라인 범례">
             <span><i class="tl-box tl-total"></i> 전체 합계 <strong id="tl-leg-total" class="tl-leg-val">-</strong></span>
-            <span><i class="tl-box tl-nps"></i> 국민연금 <strong id="tl-leg-nps" class="tl-leg-val">-</strong></span>
-            <span><i class="tl-box tl-irp"></i> 퇴직연금(IRP) <strong id="tl-leg-irp" class="tl-leg-val">-</strong></span>
-            <span><i class="tl-box tl-priv"></i> 개인연금 <strong id="tl-leg-priv" class="tl-leg-val">-</strong></span>
+            <span><i class="tl-box tl-nps"></i> 국민연금(세전) <strong id="tl-leg-nps" class="tl-leg-val">-</strong></span>
+            <span><i class="tl-box tl-irp"></i> 퇴직연금(IRP · 세후) <strong id="tl-leg-irp" class="tl-leg-val">-</strong></span>
+            <span><i class="tl-box tl-priv"></i> 개인연금(세후) <strong id="tl-leg-priv" class="tl-leg-val">-</strong></span>
             <span><i class="tl-box tl-target"></i> 희망 생활비(기준선) <strong id="tl-leg-target" class="tl-leg-val">-</strong></span>
           </div>
 
@@ -502,7 +502,7 @@
           </div>
 
           <p class="table-note" id="timeline-note">
-            점선: 각 연금 소스 / 굵은 실선: 합계 (세후 기준)
+            점선: 각 연금 소스 / 굵은 실선: 합계 (국민연금 세전 + 퇴직·개인연금 세후 5.5% 공제)
           </p>
         </section>
 
