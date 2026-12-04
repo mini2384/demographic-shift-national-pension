@@ -1236,7 +1236,6 @@ function renderVerification(v) {
   const list = document.getElementById("verification-list");
   list.innerHTML = `
     <li><strong>국민연금 원자료:</strong> ${v.nps_source} (${v.nps_period_range}, 최신월: ${v.nps_latest_period})</li>
-    <li><strong>선택 유형 검산 (${v.nps_type_name}):</strong> ${v.nps_type_avg_formula}</li>
     <li><strong>전체 노령연금 가중평균 참고치:</strong> 월 ${formatWon(v.nps_overall_avg)}</li>
     <li><strong>기대여명 원자료:</strong> ${v.life_source} — ${v.life_age_gender} 기준 기대여명 <strong>${v.life_expectancy_years}년</strong></li>
   `;
@@ -1275,7 +1274,7 @@ function buildMarkdownReport(res) {
 ${rows}
 
 ---
-*원자료 출처: ${v.nps_source} (${v.nps_latest_period}), ${v.life_source} | 검산: ${v.nps_type_avg_formula}*
+*원자료 출처: ${v.nps_source} (${v.nps_latest_period}), ${v.life_source}*
 `;
 }
 
