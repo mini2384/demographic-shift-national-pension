@@ -2918,6 +2918,10 @@ body.intro-active {
   box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.16);
 }
 
+.type-bar-row.is-clickable.is-selected .type-bar-fill {
+  background: #f59e0b;
+}
+
 .type-applied-pill {
   font-style: normal;
   font-size: 0.68rem;

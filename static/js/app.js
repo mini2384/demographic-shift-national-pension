@@ -1799,10 +1799,10 @@ function renderDemographicInsights(res) {
       barsEl.innerHTML = typeList
         .map((t) => {
           const wPct = Math.round((t.avg_monthly / maxAvg) * 100);
-          const isSelected = t.name === activeTypeName;
+          const isSelected = npsCalcMode === "actual" && t.name === activeTypeName;
           const sign = (t.growth_pct || 0) >= 0 ? "+" : "";
           const manCnt = Math.round(t.recipients / 10000).toLocaleString("ko-KR");
-          const appliedBadge = isSelected && npsCalcMode === "actual"
+          const appliedBadge = isSelected
             ? `<em class="type-applied-pill">✓ 적용됨</em>`
             : "";
           return `
