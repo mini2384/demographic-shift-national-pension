@@ -2913,8 +2913,20 @@ body.intro-active {
 }
 
 .type-bar-row.is-clickable.is-selected {
-  background: var(--surface);
-  border-color: var(--primary);
+  background: rgba(245, 158, 11, 0.14);
+  border: 2px solid #f59e0b;
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.16);
+}
+
+.type-applied-pill {
+  font-style: normal;
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #f59e0b;
+  color: #111827;
+  margin-left: 5px;
 }
 
 .type-growth-pill {

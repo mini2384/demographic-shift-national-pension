@@ -1802,10 +1802,13 @@ function renderDemographicInsights(res) {
           const isSelected = t.name === activeTypeName;
           const sign = (t.growth_pct || 0) >= 0 ? "+" : "";
           const manCnt = Math.round(t.recipients / 10000).toLocaleString("ko-KR");
+          const appliedBadge = isSelected && npsCalcMode === "actual"
+            ? `<em class="type-applied-pill">✓ 적용됨</em>`
+            : "";
           return `
             <button type="button" class="type-bar-row is-clickable ${isSelected ? "is-selected" : ""}" data-type="${t.name}">
               <div class="type-bar-meta">
-                <span>${t.name} <em class="type-growth-pill">${sign}${t.growth_pct ?? 0}%</em></span>
+                <span>${t.name} <em class="type-growth-pill">${sign}${t.growth_pct ?? 0}%</em>${appliedBadge}</span>
                 <strong>월 ${formatManWon(t.avg_monthly)} <small>(${manCnt}만명 · ${t.share_pct ?? 0}%)</small></strong>
               </div>
               <div class="type-bar-track">
