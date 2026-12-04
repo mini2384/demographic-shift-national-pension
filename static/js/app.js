@@ -559,8 +559,51 @@ function handleExtraAssetChange() {
   }
 }
 
+function getLifeTableInfo(retireAge, gender) {
+  const table = window.LIFE_EXPECTANCY_TABLE || {};
+  const gMap = table[gender] || table["전체"] || {};
+  const raw = gMap[String(retireAge)] ?? gMap[retireAge] ?? 22.15;
+  const exactYears = Number(raw) || 22.15;
+  const payoutYears = Math.min(40, Math.max(5, Math.round(exactYears)));
+  const expectedAge = Math.min(105, Math.max(65, Math.round(retireAge + exactYears)));
+  return { exactYears, payoutYears, expectedAge };
+}
+
+function syncLifeExpectancyToPayouts(recalc = true) {
+  const retireAge = parseNumberInput(document.getElementById("retirement_age")?.value) || 65;
+  const gender = document.getElementById("gender")?.value || "전체";
+  const info = getLifeTableInfo(retireAge, gender);
+
+  const lifeInp = document.getElementById("life_expectancy_age");
+  const lifeDial = document.getElementById("life_expectancy_dial");
+  if (lifeInp) setNumericInputValue(lifeInp, info.expectedAge);
+  if (lifeDial) lifeDial.value = info.expectedAge;
+
+  const irpSync = document.getElementById("irp_sync_life");
+  const irpHint = document.getElementById("irp-life-hint");
+  if (irpSync?.checked) {
+    setNumericInputValue(document.getElementById("irp_payout_years"), info.payoutYears);
+    const d = document.getElementById("irp_years_dial");
+    if (d) d.value = info.payoutYears;
+    if (irpHint) irpHint.textContent = `2024 생명표 ${retireAge}세(${gender}) 기대여명 ${info.exactYears.toFixed(1)}년 반영`;
+  }
+
+  const privSync = document.getElementById("private_sync_life");
+  const privHint = document.getElementById("private-life-hint");
+  if (privSync?.checked) {
+    setNumericInputValue(document.getElementById("private_payout_years"), info.payoutYears);
+    const d = document.getElementById("private_years_dial");
+    if (d) d.value = info.payoutYears;
+    if (privHint) privHint.textContent = `2024 생명표 ${retireAge}세(${gender}) 기대여명 ${info.exactYears.toFixed(1)}년 반영`;
+  }
+
+  if (recalc) {
+    recalculateNpsLive();
+  }
+}
+
 bindDialPair("current_age_dial", "current_age", null, (v) => `${v}세`);
-bindDialPair("retirement_age_dial", "retirement_age", null, (v) => `${v}세`);
+bindDialPair("retirement_age_dial", "retirement_age", null, (v) => `${v}세`, () => syncLifeExpectancyToPayouts(true));
 bindDialPair("life_expectancy_dial", "life_expectancy_age", null, (v) => `${v}세`);
 bindDialPair("inflation_rate_dial", "inflation_rate", null, (v) => `${Number(v).toFixed(1)}%`, handleInflationChange);
 bindDialPair("annual_return_dial", "annual_return_rate", null, (v) => `${Number(v).toFixed(1)}%`, handleAnnualReturnChange);
@@ -571,10 +614,42 @@ bindDialPair("custom_monthly_dial", "custom_monthly_add", null, (v) => `${v}`, (
 });
 bindDialPair("irp_balance_dial", "irp_current_balance", null, (v) => `${v}`, handleExtraAssetChange);
 bindDialPair("irp_return_dial", "irp_return_rate", null, (v) => `${v}`, handleExtraAssetChange);
-bindDialPair("irp_years_dial", "irp_payout_years", null, (v) => `${v}`, handleExtraAssetChange);
+bindDialPair("irp_years_dial", "irp_payout_years", null, (v) => `${v}`, () => {
+  const irpSync = document.getElementById("irp_sync_life");
+  const irpHint = document.getElementById("irp-life-hint");
+  if (irpSync) irpSync.checked = false;
+  if (irpHint) irpHint.textContent = "사용자 직접 설정 (생명표 연동 해제)";
+  handleExtraAssetChange();
+});
 bindDialPair("private_balance_dial", "private_current_balance", null, (v) => `${v}`, handleExtraAssetChange);
 bindDialPair("insurance_balance_dial", "insurance_balance", null, (v) => `${v}`, handleExtraAssetChange);
-bindDialPair("private_years_dial", "private_payout_years", null, (v) => `${v}`, handleExtraAssetChange);
+bindDialPair("private_years_dial", "private_payout_years", null, (v) => `${v}`, () => {
+  const privSync = document.getElementById("private_sync_life");
+  const privHint = document.getElementById("private-life-hint");
+  if (privSync) privSync.checked = false;
+  if (privHint) privHint.textContent = "사용자 직접 설정 (생명표 연동 해제)";
+  handleExtraAssetChange();
+});
+
+document.getElementById("gender")?.addEventListener("change", () => syncLifeExpectancyToPayouts(true));
+document.getElementById("irp_sync_life")?.addEventListener("change", (e) => {
+  if (e.target.checked) {
+    syncLifeExpectancyToPayouts(true);
+  } else {
+    const irpHint = document.getElementById("irp-life-hint");
+    if (irpHint) irpHint.textContent = "사용자 직접 설정 (생명표 연동 해제)";
+  }
+});
+document.getElementById("private_sync_life")?.addEventListener("change", (e) => {
+  if (e.target.checked) {
+    syncLifeExpectancyToPayouts(true);
+  } else {
+    const privHint = document.getElementById("private-life-hint");
+    if (privHint) privHint.textContent = "사용자 직접 설정 (생명표 연동 해제)";
+  }
+});
+
+syncLifeExpectancyToPayouts(false);
 
 // 물가상승률 반영 토글 스위치
 const inflationToggle = document.getElementById("inflation_toggle");

@@ -283,12 +283,19 @@
           </div>
 
           <div class="form-group">
-            <label for="irp_payout_years">연금 수령기간</label>
+            <div class="dial-header">
+              <label for="irp_payout_years">연금 수령기간</label>
+              <label class="life-sync-pill" title="은퇴 나이·성별의 통계청 생명표 기대여명에 맞춰 자동 설정">
+                <input type="checkbox" id="irp_sync_life" checked />
+                <span>생명표 기대여명 연동</span>
+              </label>
+            </div>
             <div class="input-unit-row">
-              <input type="text" inputmode="numeric" data-comma-input="true" id="irp_payout_years" min="5" max="40" step="1" value="15" />
+              <input type="text" inputmode="numeric" data-comma-input="true" id="irp_payout_years" min="5" max="40" step="1" value="22" />
               <span class="unit-label">년</span>
             </div>
-            <input type="range" id="irp_years_dial" class="living-dial" min="5" max="40" step="1" value="15" />
+            <input type="range" id="irp_years_dial" class="living-dial" min="5" max="40" step="1" value="22" />
+            <small id="irp-life-hint" class="life-sync-hint">2024 생명표 65세(전체) 기대여명 기준</small>
           </div>
         </div>
 
@@ -346,12 +353,19 @@
           </div>
 
           <div class="form-group">
-            <label for="private_payout_years">개인연금 수령기간</label>
+            <div class="dial-header">
+              <label for="private_payout_years">개인연금 수령기간</label>
+              <label class="life-sync-pill" title="은퇴 나이·성별의 통계청 생명표 기대여명에 맞춰 자동 설정">
+                <input type="checkbox" id="private_sync_life" checked />
+                <span>생명표 기대여명 연동</span>
+              </label>
+            </div>
             <div class="input-unit-row">
-              <input type="text" inputmode="numeric" data-comma-input="true" id="private_payout_years" min="5" max="40" step="1" value="20" />
+              <input type="text" inputmode="numeric" data-comma-input="true" id="private_payout_years" min="5" max="40" step="1" value="22" />
               <span class="unit-label">년</span>
             </div>
-            <input type="range" id="private_years_dial" class="living-dial" min="5" max="40" step="1" value="20" />
+            <input type="range" id="private_years_dial" class="living-dial" min="5" max="40" step="1" value="22" />
+            <small id="private-life-hint" class="life-sync-hint">2024 생명표 65세(전체) 기대여명 기준</small>
           </div>
         </div>
 
@@ -765,6 +779,9 @@
     </div>
   </div>
 
+  <script>
+    window.LIFE_EXPECTANCY_TABLE = {{ life_expectancy_table | tojson }};
+  </script>
   <script src="{{ url_for('static', filename='js/app.js') }}"></script>
 </body>
 </html>
