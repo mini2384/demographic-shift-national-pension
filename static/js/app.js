@@ -18,7 +18,87 @@ let latestResult = null;
 let isSubmitting = false;
 let selectedDepletionMonthlyAdd = 300000;
 let valueMode = "real"; // "real" (물가반영 실질가치, 기본) | "nominal" (명목가치)
-let stressMode = "baseline"; // "baseline" | "delay_2y" | "cut_15"
+const STRESS_PRESETS = {
+  baseline: {
+    mode: "baseline",
+    npsAgeShift: 0,
+    npsCutPct: 0,
+    infDelta: 0,
+    retDelta: 0,
+    retireAgeDelta: 0,
+    lifeDelta: 0,
+    desc: "현행 2026년 개정 국민연금법(소득대체율 43% · 계수 1.29) 기준으로 계산 중입니다.",
+    why: "2026년 개정 국민연금법(소득대체율 43%)과 통계청 2024년 생명표의 기본 조건입니다.",
+  },
+  delay_2y: {
+    mode: "delay_2y",
+    npsAgeShift: 2,
+    npsCutPct: 0,
+    infDelta: 0,
+    retDelta: 0,
+    retireAgeDelta: 0,
+    lifeDelta: 0,
+    desc: "⚠️ 개시연령 상향: 국민연금 수급 개시가 +2년(65→67세) 늦춰진 시나리오입니다.",
+    why: "초고령사회 진입과 미국·독일 등 OECD 주요국의 67세 수급 상향 추세를 반영한 가정입니다.",
+  },
+  cut_15: {
+    mode: "cut_15",
+    npsAgeShift: 0,
+    npsCutPct: -15,
+    infDelta: 0,
+    retDelta: 0,
+    retireAgeDelta: 0,
+    lifeDelta: 0,
+    desc: "⚠️ 기금 압박: 재정안정화·자동조정장치 도입으로 국민연금 실질 급여가 15% 줄어든 시나리오입니다.",
+    why: "생산연령인구 감소로 기금 고갈 시 부과식 전환 또는 급여 조정 논의가 현실화되는 가정입니다.",
+  },
+  stagflation: {
+    mode: "stagflation",
+    npsAgeShift: 0,
+    npsCutPct: 0,
+    infDelta: 1.5,
+    retDelta: -1.5,
+    retireAgeDelta: 0,
+    lifeDelta: 0,
+    desc: "⚠️ 고물가·저성장: 물가 +1.5%p 상승과 투자수익률 -1.5%p 하락이 동시에 온 시나리오입니다.",
+    why: "고령화로 의료·돌봄 물가가 오르고 경제 성장률이 둔화될 때 사적연금 실질 가치가 하락합니다.",
+  },
+  early_retire: {
+    mode: "early_retire",
+    npsAgeShift: 0,
+    npsCutPct: -10,
+    infDelta: 0,
+    retDelta: 0,
+    retireAgeDelta: -5,
+    lifeDelta: 0,
+    desc: "⚠️ 조기 퇴직: 희망 나이보다 5년 일찍 퇴직해 적립 기간이 줄고 소득 공백이 커진 시나리오입니다.",
+    why: "고령화·산업 전환으로 주된 일자리 퇴직이 앞당겨질 때 납입 감소와 공백기가 동시에 발생합니다.",
+  },
+  longevity_5: {
+    mode: "longevity_5",
+    npsAgeShift: 0,
+    npsCutPct: 0,
+    infDelta: 0,
+    retDelta: 0,
+    retireAgeDelta: 0,
+    lifeDelta: 5,
+    desc: "⚠️ 장수 리스크: 통계청 생명표 평균보다 5년 더 오래 사는 시나리오입니다.",
+    why: "의료기술 발전으로 기대수명이 5년 더 길어지면 확정기간형 사적연금이 먼저 소진될 수 있습니다.",
+  },
+  constructive: {
+    mode: "constructive",
+    npsAgeShift: 3,
+    npsCutPct: 21.6,
+    infDelta: 0,
+    retDelta: 1.0,
+    retireAgeDelta: 3,
+    lifeDelta: 0,
+    desc: "💡 건설적 대안: 정년 연장·계속근로(+3년)와 연금 연기(+21.6%), 수익률 +1%p 개선 시나리오입니다.",
+    why: "고령화에 맞춰 3년 더 일하고 수령을 늦추며 자산배분을 개선하면 노후 부족분이 크게 줄어듭니다.",
+  },
+};
+
+let stressConfig = { ...STRESS_PRESETS.baseline };
 let npsCalcMode = "formula"; // "formula" (법정산식) | "actual" (원자료 실제 평균)
 
 const targetLivingInput = document.getElementById("target_monthly_living");
@@ -596,13 +676,17 @@ if (npsActualSelect) {
   updateActualTypeMetaUI();
 }
 
-function getNpsFormulaParams() {
+function getNpsFormulaParams(overrideStress = null) {
+  const st = overrideStress || stressConfig;
   const bParsed = parseNumberInput(avgIncomeInput?.value);
   const bRaw = Math.max(0, Number.isNaN(bParsed) ? 3500000 : bParsed);
   const bVal = Math.min(NPS_B_MAX, Math.max(NPS_B_MIN, bRaw));
-  const months = Math.min(480, Math.max(120, parseNumberInput(npsMonthsInput?.value) || 240));
+  const baseMonths = Math.min(480, Math.max(120, parseNumberInput(npsMonthsInput?.value) || 240));
+  const months = Math.min(480, Math.max(120, baseMonths + (st.retireAgeDelta > 0 ? st.retireAgeDelta * 12 : 0)));
   const years = months / 12;
-  const retireAge = parseNumberInput(document.getElementById("retirement_age")?.value) || 65;
+  const baseRetireAge = parseNumberInput(document.getElementById("retirement_age")?.value) || 65;
+  const curAge = parseNumberInput(document.getElementById("current_age")?.value) || 28;
+  const retireAge = Math.max(curAge + 1, baseRetireAge + st.retireAgeDelta);
   const mode = document.querySelector(".receive-mode-btn.active")?.dataset.mode || "normal";
 
   let payRate = 1.0;
@@ -636,26 +720,75 @@ function getNpsFormulaParams() {
     npsStartAge = selectedType.includes("조기") ? 60 : 65;
   }
 
-  if (stressMode === "delay_2y") {
-    npsStartAge += 2;
-  } else if (stressMode === "cut_15") {
-    npsMonthly = Math.round(npsMonthly * 0.85);
+  npsStartAge = Math.max(55, npsStartAge + st.npsAgeShift);
+  if (st.npsCutPct !== 0) {
+    npsMonthly = Math.max(0, Math.round(npsMonthly * (1 + st.npsCutPct / 100)));
   }
-  return { bRaw, bVal, months, years, payRate, mode, modeFactor, shiftYears, npsStartAge, npsMonthly, selectedType };
+  return { bRaw, bVal, months, years, payRate, mode, modeFactor, shiftYears, npsStartAge, npsMonthly, selectedType, retireAge };
 }
 
-const STRESS_DESCS = {
-  baseline: "현행 2026년 개정 국민연금법(소득대체율 43% · 계수 1.29) 기준으로 계산 중입니다.",
-  delay_2y: "⚠️ 고령화 스트레스: 수급 개시 연령이 +2년 늦춰져 소득공백기가 늘어난 시나리오입니다.",
-  cut_15: "⚠️ 기금 압박 스트레스: 재정 악화로 국민연금 실질 수령액이 15% 축소된 시나리오입니다.",
-};
+function syncStressSlidersUI() {
+  const map = [
+    ["st-nps-age", "st-nps-age-val", stressConfig.npsAgeShift, (v) => `${v >= 0 ? "+" : ""}${v}년`],
+    ["st-nps-cut", "st-nps-cut-val", stressConfig.npsCutPct, (v) => `${v >= 0 ? "+" : ""}${v}%`],
+    ["st-inf-delta", "st-inf-delta-val", stressConfig.infDelta, (v) => `${v >= 0 ? "+" : ""}${Number(v).toFixed(1)}%p`],
+    ["st-ret-delta", "st-ret-delta-val", stressConfig.retDelta, (v) => `${v >= 0 ? "+" : ""}${Number(v).toFixed(1)}%p`],
+    ["st-retire-delta", "st-retire-delta-val", stressConfig.retireAgeDelta, (v) => `${v >= 0 ? "+" : ""}${v}년`],
+    ["st-life-delta", "st-life-delta-val", stressConfig.lifeDelta, (v) => `+${v}년`],
+  ];
+  map.forEach(([id, valId, val, fmt]) => {
+    const el = document.getElementById(id);
+    const lbl = document.getElementById(valId);
+    if (el) el.value = val;
+    if (lbl) lbl.textContent = fmt(val);
+  });
+}
+
+function applyStressPreset(modeKey) {
+  const preset = STRESS_PRESETS[modeKey] || STRESS_PRESETS.baseline;
+  stressConfig = { ...preset };
+  document.querySelectorAll(".stress-btn").forEach((b) => b.classList.toggle("active", b.dataset.stress === modeKey));
+  const descEl = document.getElementById("stress-mode-desc");
+  const whyEl = document.getElementById("stress-why-text");
+  if (descEl) descEl.textContent = preset.desc;
+  if (whyEl) whyEl.textContent = preset.why;
+  syncStressSlidersUI();
+  recalculateNpsLive();
+}
 
 document.querySelectorAll(".stress-btn").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    stressMode = btn.dataset.stress || "baseline";
-    document.querySelectorAll(".stress-btn").forEach((b) => b.classList.toggle("active", b === btn));
+  btn.addEventListener("click", () => applyStressPreset(btn.dataset.stress || "baseline"));
+});
+
+const stressCustomToggle = document.getElementById("stress-custom-toggle");
+const stressCustomPanel = document.getElementById("stress-custom-panel");
+if (stressCustomToggle && stressCustomPanel) {
+  stressCustomToggle.addEventListener("click", () => {
+    const willOpen = stressCustomPanel.classList.contains("hidden");
+    stressCustomPanel.classList.toggle("hidden", !willOpen);
+    stressCustomToggle.setAttribute("aria-expanded", willOpen ? "true" : "false");
+  });
+}
+
+[
+  ["st-nps-age", "npsAgeShift", Number],
+  ["st-nps-cut", "npsCutPct", Number],
+  ["st-inf-delta", "infDelta", Number],
+  ["st-ret-delta", "retDelta", Number],
+  ["st-retire-delta", "retireAgeDelta", Number],
+  ["st-life-delta", "lifeDelta", Number],
+].forEach(([id, key, cast]) => {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.addEventListener("input", () => {
+    stressConfig.mode = "custom";
+    stressConfig[key] = cast(el.value);
+    document.querySelectorAll(".stress-btn").forEach((b) => b.classList.remove("active"));
     const descEl = document.getElementById("stress-mode-desc");
-    if (descEl) descEl.textContent = STRESS_DESCS[stressMode] || STRESS_DESCS.baseline;
+    const whyEl = document.getElementById("stress-why-text");
+    if (descEl) descEl.textContent = "⚙️ 직접 조합 모드: 선택한 변수들이 실시간으로 시뮬레이션에 반영됩니다.";
+    if (whyEl) whyEl.textContent = "사용자가 직접 조합한 인구·경제·은퇴 조건입니다.";
+    syncStressSlidersUI();
     recalculateNpsLive();
   });
 });
@@ -858,19 +991,26 @@ function validateFrontend(data) {
   return null;
 }
 
-function calcClientScenario(monthlyAdd) {
+function calcClientScenario(monthlyAdd, overrideStress = null) {
+  const st = overrideStress || stressConfig;
   const p = latestResult.inputs;
   const m = latestResult.core_metrics;
   const extra = getExtraAssetConfig();
-  const npsReal = m.nps_monthly;
-  const inf = p.inflation_rate / 100;
-  const infFactor = Math.pow(1 + inf, m.years_to_retire);
+  const npsF = getNpsFormulaParams(st);
+  const npsReal = npsF.npsMonthly;
+  const effInfPct = Math.max(0, p.inflation_rate + st.infDelta);
+  const effRetPct = Math.max(0, p.annual_return_rate + st.retDelta);
+  const effIrpRetPct = Math.max(0, extra.irpRate + st.retDelta);
+  const effYearsToRetire = Math.max(1, npsF.retireAge - p.current_age);
+
+  const inf = effInfPct / 100;
+  const infFactor = Math.pow(1 + inf, effYearsToRetire);
   const npsNom = Math.round(npsReal * infFactor);
   const futureTarget = Math.round(p.target_monthly_living * infFactor);
 
-  const accumMonths = m.years_to_retire * 12;
-  const rAcc = (p.annual_return_rate / 100) / 12;
-  const rIrp = (extra.irpRate / 100) / 12;
+  const accumMonths = effYearsToRetire * 12;
+  const rAcc = (effRetPct / 100) / 12;
+  const rIrp = (effIrpRetPct / 100) / 12;
   const payoutNomM = 0.025 / 12;
   const payoutRealM = (((1 + 0.025) / (1 + inf)) - 1) / 12;
 
@@ -953,8 +1093,9 @@ function updateLiveCompareAndCharts() {
   const extraCfg = getExtraAssetConfig();
   const npsF = getNpsFormulaParams();
   const npsStartAge = npsF.npsStartAge;
-  const retireAge = p.retirement_age;
-  const endAge = Math.round(retireAge + m.life_expectancy_years);
+  const retireAge = npsF.retireAge;
+  const effLifeExp = m.life_expectancy_years + stressConfig.lifeDelta;
+  const endAge = Math.round(retireAge + effLifeExp);
   const retireImmediateMonthly = retireAge < npsStartAge ? privDisplay : (npsDisplay + privDisplay);
   const npsMonths = Math.max(0, endAge - Math.max(retireAge, npsStartAge)) * 12;
   const irpMonthly = valueMode === "real" ? customSc.irp_only_real : customSc.irp_only_nom;
@@ -962,6 +1103,35 @@ function updateLiveCompareAndCharts() {
   const irpMonths = extraCfg.irpMode === "lumpsum" ? 0 : extraCfg.irpYears * 12;
   const privMonths = extraCfg.privYears * 12;
   const lifetimeTotal = (npsDisplay * npsMonths) + (irpMonthly * irpMonths) + (pensionSavingsMonthly * privMonths);
+
+  // 현행(baseline) 대비 스트레스 영향 비교 계산
+  const diffTextEl = document.getElementById("stress-diff-text");
+  if (diffTextEl) {
+    if (stressConfig.mode === "baseline") {
+      diffTextEl.textContent = "현행 기준입니다. 위 시나리오나 직접 조합으로 리스크를 점검해 보세요.";
+    } else {
+      const baseSc = calcClientScenario(sliderVal, STRESS_PRESETS.baseline);
+      const baseNpsF = getNpsFormulaParams(STRESS_PRESETS.baseline);
+      const baseNpsDisp = valueMode === "real" ? baseNpsF.npsMonthly : Math.round(baseNpsF.npsMonthly * Math.pow(1 + p.inflation_rate / 100, m.years_to_retire));
+      const basePrivDisp = valueMode === "real" ? baseSc.real_private_monthly : baseSc.private_monthly_fixed;
+      const baseRetireMonthly = baseNpsF.retireAge < baseNpsF.npsStartAge ? basePrivDisp : (baseNpsDisp + basePrivDisp);
+      const baseEndAge = Math.round(baseNpsF.retireAge + m.life_expectancy_years);
+      const baseNpsMonths = Math.max(0, baseEndAge - Math.max(baseNpsF.retireAge, baseNpsF.npsStartAge)) * 12;
+      const baseIrpM = valueMode === "real" ? baseSc.irp_only_real : baseSc.irp_only_nom;
+      const basePrivM = valueMode === "real" ? baseSc.priv_only_real : baseSc.priv_only_nom;
+      const baseLifetime = (baseNpsDisp * baseNpsMonths) + (baseIrpM * irpMonths) + (basePrivM * privMonths);
+
+      const dMonthly = retireImmediateMonthly - baseRetireMonthly;
+      const dLifetimeEok = ((lifetimeTotal - baseLifetime) / 100000000).toFixed(2);
+      const dGap = Math.max(0, npsStartAge - retireAge) - Math.max(0, baseNpsF.npsStartAge - baseNpsF.retireAge);
+      const signM = dMonthly >= 0 ? "+" : "";
+      const signL = (lifetimeTotal - baseLifetime) >= 0 ? "+" : "";
+      const signG = dGap >= 0 ? "+" : "";
+      diffTextEl.innerHTML =
+        `은퇴 직후 월수령 <strong>${signM}${formatManWon(dMonthly)}</strong> · 평생 총액 <strong>${signL}${dLifetimeEok}억 원</strong> · 소득공백 <strong>${signG}${dGap}년</strong>` +
+        (stressConfig.lifeDelta > 0 ? ` · 기대수명 <strong>+${stressConfig.lifeDelta}년</strong>` : "");
+    }
+  }
 
   document.getElementById("hero-retire-monthly").textContent = formatManWon(retireImmediateMonthly);
   document.getElementById("hero-retire-sub").textContent = retireAge < npsStartAge
@@ -994,10 +1164,10 @@ function updateLiveCompareAndCharts() {
   document.getElementById("pillar-nps-val").textContent = formatManWon(npsDisplay);
   if (npsCalcMode === "actual") {
     document.getElementById("pillar-nps-sub").textContent =
-      `${npsStartAge}세 개시 · ${npsF.selectedType} (원자료)${stressMode === "cut_15" ? " (-15%)" : ""}`;
+      `${npsStartAge}세 개시 · ${npsF.selectedType} (원자료)${stressConfig.npsCutPct !== 0 ? ` (${stressConfig.npsCutPct >= 0 ? "+" : ""}${stressConfig.npsCutPct}%)` : ""}`;
   } else {
     document.getElementById("pillar-nps-sub").textContent = valueMode === "real"
-      ? `${npsStartAge}세 개시 · ${modeKorean}${stressMode === "cut_15" ? " (-15% 적용)" : ""}`
+      ? `${npsStartAge}세 개시 · ${modeKorean}${stressConfig.npsCutPct !== 0 ? ` (${stressConfig.npsCutPct >= 0 ? "+" : ""}${stressConfig.npsCutPct}%)` : ""}`
       : `${npsStartAge}세 개시 · 물가 ${p.inflation_rate}% 연동`;
   }
 
