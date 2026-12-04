@@ -1422,7 +1422,7 @@ function renderTimelineChart(customSc, npsDisplay, npsStartAge, targetDisplay) {
   const irpMonthly = valueMode === "real" ? customSc.irp_only_real : customSc.irp_only_nom;
   const privMonthly = valueMode === "real" ? customSc.priv_only_real : customSc.priv_only_nom;
 
-  const effRetireAge = npsF.retireAge;
+  const effRetireAge = getNpsFormulaParams().retireAge;
   const startAge = Math.min(effRetireAge, npsStartAge);
   const lifeAgeInput = parseNumberInput(document.getElementById("life_expectancy_age")?.value) || Math.round(effRetireAge + latestResult.core_metrics.life_expectancy_years);
   const endAge = Math.max(startAge + 1, lifeAgeInput + stressConfig.lifeDelta);
