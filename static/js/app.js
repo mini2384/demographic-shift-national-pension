@@ -24,7 +24,7 @@ const targetLivingDial = document.getElementById("target_living_dial");
 const dialValueDisplay = document.getElementById("dial-value-display");
 
 function getPrivateMonthlyAdd() {
-  return Math.max(0, Number(document.getElementById("custom_monthly_add")?.value || 0));
+  return Math.max(0, parseNumberInput(document.getElementById("custom_monthly_add")?.value) || 0);
 }
 
 function formatManWon(val) {
@@ -38,11 +38,73 @@ function formatAxisEok(val) {
   return `${Math.round(val / 10000).toLocaleString("ko-KR")}만`;
 }
 
+function parseNumberInput(rawVal) {
+  if (rawVal === null || rawVal === undefined) return NaN;
+  const cleaned = String(rawVal).replace(/,/g, "").trim();
+  if (cleaned === "") return NaN;
+  return Number(cleaned);
+}
+
+function formatNumberWithCommas(val) {
+  const num = parseNumberInput(val);
+  if (Number.isNaN(num)) return String(val ?? "");
+  const rawStr = String(val).replace(/,/g, "").trim();
+  if (rawStr.includes(".")) {
+    const [intPart, decPart] = rawStr.split(".");
+    const intNum = Number(intPart || "0");
+    return `${intNum.toLocaleString("ko-KR")}.${decPart}`;
+  }
+  return num.toLocaleString("ko-KR");
+}
+
+function setNumericInputValue(inputEl, val) {
+  if (!inputEl) return;
+  const rawStr = String(val ?? "").replace(/,/g, "").trim();
+  if (document.activeElement === inputEl) {
+    inputEl.value = rawStr;
+  } else {
+    inputEl.value = inputEl.dataset.commaInput === "true" && rawStr !== ""
+      ? formatNumberWithCommas(rawStr)
+      : rawStr;
+  }
+}
+
+function initCommaFormattedInputs() {
+  document.querySelectorAll('input[data-comma-input="true"]').forEach((input) => {
+    const isDecimal = input.getAttribute("inputmode") === "decimal";
+
+    if (input.value.trim() !== "") {
+      input.value = formatNumberWithCommas(input.value);
+    }
+
+    input.addEventListener("focus", () => {
+      input.value = input.value.replace(/,/g, "");
+    });
+
+    input.addEventListener("input", () => {
+      const cleaned = isDecimal
+        ? input.value.replace(/[^0-9.]/g, "").replace(/(\..*?)\..*/g, "$1")
+        : input.value.replace(/[^0-9]/g, "");
+      if (input.value !== cleaned) {
+        input.value = cleaned;
+      }
+    });
+
+    input.addEventListener("blur", () => {
+      if (input.value.trim() !== "" && !Number.isNaN(parseNumberInput(input.value))) {
+        input.value = formatNumberWithCommas(input.value);
+      }
+    });
+  });
+}
+
+initCommaFormattedInputs();
+
 function syncLivingCostUI(rawVal, source) {
-  const num = Number(rawVal);
+  const num = parseNumberInput(rawVal);
   if (Number.isNaN(num)) return;
 
-  if (source !== "input") targetLivingInput.value = num;
+  if (source !== "input") setNumericInputValue(targetLivingInput, num);
   const clamped = Math.min(10000000, Math.max(500000, num));
   if (source !== "formDial") targetLivingDial.value = clamped;
 
@@ -252,7 +314,7 @@ function applyPersonaPreset(key) {
   const setPair = (inputId, dialId, val) => {
     const inp = document.getElementById(inputId);
     const dial = document.getElementById(dialId);
-    if (inp) inp.value = val;
+    if (inp) setNumericInputValue(inp, val);
     if (dial) dial.value = Math.min(Number(dial.max), Math.max(Number(dial.min), val));
   };
 
@@ -331,13 +393,13 @@ function bindDialPair(dialId, inputId, badgeId, formatter, onAfterSync) {
   };
 
   dial.addEventListener("input", () => {
-    input.value = dial.value;
+    setNumericInputValue(input, dial.value);
     updateBadge(Number(dial.value));
     if (onAfterSync) onAfterSync(Number(dial.value));
   });
 
   input.addEventListener("input", () => {
-    const v = Number(input.value);
+    const v = parseNumberInput(input.value);
     if (!Number.isNaN(v)) {
       const min = Number(dial.min);
       const max = Number(dial.max);
@@ -372,14 +434,15 @@ function handleInflationChange(inf) {
 }
 
 function getExtraAssetConfig() {
-  const irpBalance = Math.max(0, Number(document.getElementById("irp_current_balance")?.value || 0));
-  const irpRate = Math.max(0, Number(document.getElementById("irp_return_rate")?.value || 4.0));
-  const irpYears = Math.max(5, Number(document.getElementById("irp_payout_years")?.value || 15));
+  const irpBalance = Math.max(0, parseNumberInput(document.getElementById("irp_current_balance")?.value) || 0);
+  const irpRateRaw = parseNumberInput(document.getElementById("irp_return_rate")?.value);
+  const irpRate = Math.max(0, Number.isNaN(irpRateRaw) ? 4.0 : irpRateRaw);
+  const irpYears = Math.max(5, parseNumberInput(document.getElementById("irp_payout_years")?.value) || 15);
   const irpMode = document.querySelector(".irp-mode-btn.active")?.dataset.irpmode || "annuity";
 
-  const privBalance = Math.max(0, Number(document.getElementById("private_current_balance")?.value || 0));
-  const insBalance = Math.max(0, Number(document.getElementById("insurance_balance")?.value || 0));
-  const privYears = Math.max(5, Number(document.getElementById("private_payout_years")?.value || 20));
+  const privBalance = Math.max(0, parseNumberInput(document.getElementById("private_current_balance")?.value) || 0);
+  const insBalance = Math.max(0, parseNumberInput(document.getElementById("insurance_balance")?.value) || 0);
+  const privYears = Math.max(5, parseNumberInput(document.getElementById("private_payout_years")?.value) || 20);
   return { irpBalance, irpRate, irpYears, irpMode, privBalance, insBalance, privYears };
 }
 
@@ -417,12 +480,12 @@ if (inflationToggle && inflationControls) {
     const rateDial = document.getElementById("inflation_rate_dial");
     if (!enabled) {
       rateInput.dataset.prevRate = rateInput.value;
-      rateInput.value = 0;
+      setNumericInputValue(rateInput, 0);
       rateDial.value = 0;
       handleInflationChange(0);
     } else {
-      const restored = Number(rateInput.dataset.prevRate || 2.0) || 2.0;
-      rateInput.value = restored;
+      const restored = parseNumberInput(rateInput.dataset.prevRate || 2.0) || 2.0;
+      setNumericInputValue(rateInput, restored);
       rateDial.value = restored;
       handleInflationChange(restored);
     }
@@ -452,11 +515,12 @@ const avgIncomeDial = document.getElementById("avg_income_dial");
 const npsAmountBadge = document.getElementById("nps-amount-badge");
 
 function getNpsFormulaParams() {
-  const bRaw = Math.max(0, Number(avgIncomeInput?.value || 3500000));
+  const bParsed = parseNumberInput(avgIncomeInput?.value);
+  const bRaw = Math.max(0, Number.isNaN(bParsed) ? 3500000 : bParsed);
   const bVal = Math.min(NPS_B_MAX, Math.max(NPS_B_MIN, bRaw));
-  const months = Math.min(480, Math.max(120, Number(npsMonthsInput?.value || 240)));
+  const months = Math.min(480, Math.max(120, parseNumberInput(npsMonthsInput?.value) || 240));
   const years = months / 12;
-  const retireAge = Number(document.getElementById("retirement_age")?.value || 65);
+  const retireAge = parseNumberInput(document.getElementById("retirement_age")?.value) || 65;
   const mode = document.querySelector(".receive-mode-btn.active")?.dataset.mode || "normal";
 
   let payRate = 1.0;
@@ -516,16 +580,16 @@ bindDialPair("avg_income_dial", "avg_monthly_income", null, (v) => `${v}`, recal
 document.querySelectorAll(".income-preset-btn").forEach((btn) => {
   btn.addEventListener("click", () => {
     const val = Number(btn.dataset.income);
-    if (avgIncomeInput) avgIncomeInput.value = val;
+    if (avgIncomeInput) setNumericInputValue(avgIncomeInput, val);
     if (avgIncomeDial) avgIncomeDial.value = Math.min(7000000, val);
     recalculateNpsLive();
   });
 });
 
 function syncNpsMonths(months) {
-  const clamped = Math.min(480, Math.max(120, Number(months) || 240));
+  const clamped = Math.min(480, Math.max(120, parseNumberInput(months) || 240));
   if (npsMonthsSlider) npsMonthsSlider.value = clamped;
-  if (npsMonthsInput) npsMonthsInput.value = clamped;
+  if (npsMonthsInput) setNumericInputValue(npsMonthsInput, clamped);
   if (npsMonthsDisplay) npsMonthsDisplay.textContent = `${Math.round(clamped / 12)}년 가입`;
   const activeMode = document.querySelector(".receive-mode-btn.active")?.dataset.mode || "normal";
   if (pensionTypeInput) {
@@ -575,7 +639,7 @@ if (resetFormBtn) {
     resetPairs.forEach(([inputId, dialId, val]) => {
       const inp = document.getElementById(inputId);
       const dial = document.getElementById(dialId);
-      if (inp) inp.value = val;
+      if (inp) setNumericInputValue(inp, val);
       if (dial) dial.value = val;
     });
     document.getElementById("gender").value = "전체";
@@ -599,7 +663,7 @@ document.querySelectorAll(".rate-preset-btn").forEach((btn) => {
   btn.addEventListener("click", () => {
     document.querySelectorAll(".rate-preset-btn").forEach((b) => b.classList.remove("active"));
     btn.classList.add("active");
-    annualReturnInput.value = btn.dataset.rate;
+    setNumericInputValue(annualReturnInput, btn.dataset.rate);
     document.getElementById("annual_return_dial").value = btn.dataset.rate;
     handleAnnualReturnChange(Number(btn.dataset.rate));
   });
@@ -897,7 +961,7 @@ function renderTimelineChart(customSc, npsDisplay, npsStartAge, targetDisplay) {
   const privMonthly = valueMode === "real" ? customSc.priv_only_real : customSc.priv_only_nom;
 
   const startAge = Math.min(p.retirement_age, npsStartAge);
-  const lifeAgeInput = Number(document.getElementById("life_expectancy_age")?.value || 90);
+  const lifeAgeInput = parseNumberInput(document.getElementById("life_expectancy_age")?.value) || 90;
   const endAge = Math.max(90, lifeAgeInput, p.retirement_age + extra.privYears, p.retirement_age + extra.irpYears);
 
   const timeline = [];
@@ -1525,8 +1589,8 @@ form.addEventListener("submit", async (e) => {
   const npsF = getNpsFormulaParams();
   const extra = getExtraAssetConfig();
   const payload = {
-    current_age: Number(document.getElementById("current_age").value),
-    retirement_age: Number(document.getElementById("retirement_age").value),
+    current_age: parseNumberInput(document.getElementById("current_age").value),
+    retirement_age: parseNumberInput(document.getElementById("retirement_age").value),
     gender: document.getElementById("gender").value,
     pension_type: document.getElementById("pension_type").value,
     avg_monthly_income: npsF.bVal,
@@ -1539,12 +1603,12 @@ form.addEventListener("submit", async (e) => {
     private_current_balance: extra.privBalance,
     insurance_balance: extra.insBalance,
     private_payout_years: extra.privYears,
-    target_monthly_living: Number(document.getElementById("target_monthly_living").value),
+    target_monthly_living: parseNumberInput(document.getElementById("target_monthly_living").value),
     salary_bracket: "5500_under",
     explanation_level: "intermediate",
-    annual_return_rate: Number(document.getElementById("annual_return_rate").value),
-    inflation_rate: Number(document.getElementById("inflation_rate").value),
-    custom_monthly_add: Number(document.getElementById("custom_monthly_add").value || 0),
+    annual_return_rate: parseNumberInput(document.getElementById("annual_return_rate").value),
+    inflation_rate: parseNumberInput(document.getElementById("inflation_rate").value),
+    custom_monthly_add: parseNumberInput(document.getElementById("custom_monthly_add").value) || 0,
   };
 
   const clientErr = validateFrontend(payload);

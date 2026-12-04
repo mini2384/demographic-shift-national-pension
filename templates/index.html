@@ -106,7 +106,7 @@
           <div class="form-group">
             <label for="current_age">현재 나이</label>
             <div class="input-unit-row">
-              <input type="number" id="current_age" name="current_age" min="18" max="75" value="28" required />
+              <input type="text" inputmode="numeric" data-comma-input="true" id="current_age" name="current_age" min="18" max="75" value="28" required />
               <span class="unit-label">세</span>
             </div>
             <input type="range" id="current_age_dial" class="living-dial" min="18" max="75" step="1" value="28" aria-label="현재 나이 다이얼" />
@@ -115,7 +115,7 @@
           <div class="form-group">
             <label for="retirement_age">은퇴 희망 나이</label>
             <div class="input-unit-row">
-              <input type="number" id="retirement_age" name="retirement_age" min="30" max="80" value="65" required />
+              <input type="text" inputmode="numeric" data-comma-input="true" id="retirement_age" name="retirement_age" min="30" max="80" value="65" required />
               <span class="unit-label">세</span>
             </div>
             <input type="range" id="retirement_age_dial" class="living-dial" min="30" max="80" step="1" value="65" aria-label="은퇴 희망 나이 다이얼" />
@@ -131,7 +131,7 @@
               </select>
             </div>
             <div class="input-unit-row">
-              <input type="number" id="life_expectancy_age" min="65" max="105" value="87" />
+              <input type="text" inputmode="numeric" data-comma-input="true" id="life_expectancy_age" min="65" max="105" value="87" />
               <span class="unit-label">세</span>
             </div>
             <input type="range" id="life_expectancy_dial" class="living-dial" min="65" max="105" step="1" value="87" aria-label="기대 수명 다이얼" />
@@ -143,7 +143,7 @@
               <span id="dial-value-display" class="dial-badge">250만 원</span>
             </div>
             <div class="input-unit-row">
-              <input type="number" id="target_monthly_living" name="target_monthly_living" min="500000" max="30000000" step="100000" value="2500000" required />
+              <input type="text" inputmode="numeric" data-comma-input="true" id="target_monthly_living" name="target_monthly_living" min="500000" max="30000000" step="100000" value="2500000" required />
               <span class="unit-label">원</span>
             </div>
             <input type="range" id="target_living_dial" class="living-dial" min="500000" max="10000000" step="100000" value="2500000" aria-label="희망 노후 월 생활비 다이얼" />
@@ -165,7 +165,7 @@
             </div>
             <div id="inflation_controls" class="inflation-sub">
               <div class="input-unit-row">
-                <input type="number" id="inflation_rate" name="inflation_rate" min="0" max="10" step="0.1" value="2.0" required />
+                <input type="text" inputmode="decimal" data-comma-input="true" id="inflation_rate" name="inflation_rate" min="0" max="10" step="0.1" value="2.0" required />
                 <span class="unit-label">%</span>
               </div>
               <input type="range" id="inflation_rate_dial" class="living-dial" min="0" max="10" step="0.1" value="2.0" aria-label="물가상승률 다이얼" />
@@ -178,7 +178,7 @@
           <div class="form-group">
             <label for="nps_months_input">국민연금 가입월수</label>
             <div class="input-unit-row">
-              <input type="number" id="nps_months_input" min="120" max="480" step="12" value="240" />
+              <input type="text" inputmode="numeric" data-comma-input="true" id="nps_months_input" min="120" max="480" step="12" value="240" />
               <span class="unit-label">개월</span>
             </div>
             <input type="range" id="nps_months_slider" class="living-dial" min="120" max="480" step="12" value="240" />
@@ -191,7 +191,7 @@
               <span id="nps-amount-badge" class="dial-badge">정상수령</span>
             </div>
             <div class="input-unit-row">
-              <input type="number" id="avg_monthly_income" name="avg_monthly_income" min="0" max="20000000" step="100000" value="3500000" required />
+              <input type="text" inputmode="numeric" data-comma-input="true" id="avg_monthly_income" name="avg_monthly_income" min="0" max="20000000" step="100000" value="3500000" required />
               <span class="unit-label">원</span>
             </div>
             <input type="range" id="avg_income_dial" class="living-dial" min="500000" max="7000000" step="100000" value="3500000" aria-label="평균 소득월액(B값) 다이얼" />
@@ -225,7 +225,7 @@
           <div class="form-group">
             <label for="irp_current_balance">현재 적립금 (DB+DC+IRP 합산)</label>
             <div class="input-unit-row">
-              <input type="number" id="irp_current_balance" min="0" max="1000000000" step="1000000" value="0" />
+              <input type="text" inputmode="numeric" data-comma-input="true" id="irp_current_balance" min="0" max="1000000000" step="1000000" value="0" />
               <span class="unit-label">원</span>
             </div>
             <input type="range" id="irp_balance_dial" class="living-dial" min="0" max="300000000" step="5000000" value="0" />
@@ -234,7 +234,7 @@
           <div class="form-group">
             <label for="irp_return_rate">예상 연 수익률 (%)</label>
             <div class="input-unit-row">
-              <input type="number" id="irp_return_rate" min="0" max="30" step="0.1" value="4.0" />
+              <input type="text" inputmode="decimal" data-comma-input="true" id="irp_return_rate" min="0" max="30" step="0.1" value="4.0" />
               <span class="unit-label">%</span>
             </div>
             <input type="range" id="irp_return_dial" class="living-dial" min="0" max="30" step="0.1" value="4.0" />
@@ -251,7 +251,7 @@
           <div class="form-group">
             <label for="irp_payout_years">연금 수령기간</label>
             <div class="input-unit-row">
-              <input type="number" id="irp_payout_years" min="5" max="40" step="1" value="15" />
+              <input type="text" inputmode="numeric" data-comma-input="true" id="irp_payout_years" min="5" max="40" step="1" value="15" />
               <span class="unit-label">년</span>
             </div>
             <input type="range" id="irp_years_dial" class="living-dial" min="5" max="40" step="1" value="15" />
@@ -263,7 +263,7 @@
           <div class="form-group">
             <label for="private_current_balance">연금저축 적립금</label>
             <div class="input-unit-row">
-              <input type="number" id="private_current_balance" min="0" max="1000000000" step="1000000" value="0" />
+              <input type="text" inputmode="numeric" data-comma-input="true" id="private_current_balance" min="0" max="1000000000" step="1000000" value="0" />
               <span class="unit-label">원</span>
             </div>
             <input type="range" id="private_balance_dial" class="living-dial" min="0" max="300000000" step="5000000" value="0" />
@@ -272,7 +272,7 @@
           <div class="form-group">
             <label for="custom_monthly_add">월 추가 납입액</label>
             <div class="input-unit-row">
-              <input type="number" id="custom_monthly_add" name="custom_monthly_add" min="0" max="5000000" step="50000" value="300000" />
+              <input type="text" inputmode="numeric" data-comma-input="true" id="custom_monthly_add" name="custom_monthly_add" min="0" max="5000000" step="50000" value="300000" />
               <span class="unit-label">원</span>
             </div>
             <input type="range" id="custom_monthly_dial" class="living-dial" min="0" max="3000000" step="50000" value="300000" aria-label="월 추가 납입액 다이얼" />
@@ -281,7 +281,7 @@
           <div class="form-group">
             <label for="annual_return_rate">예상 연 수익률 (%)</label>
             <div class="input-unit-row">
-              <input type="number" id="annual_return_rate" name="annual_return_rate" min="0" max="30" step="0.1" value="4.5" required />
+              <input type="text" inputmode="decimal" data-comma-input="true" id="annual_return_rate" name="annual_return_rate" min="0" max="30" step="0.1" value="4.5" required />
               <span class="unit-label">%</span>
             </div>
             <input type="range" id="annual_return_dial" class="living-dial" min="0" max="30" step="0.1" value="4.5" aria-label="예상 연 수익률 다이얼" />
@@ -305,7 +305,7 @@
           <div class="form-group">
             <label for="insurance_balance">연금보험 적립금 (선택)</label>
             <div class="input-unit-row">
-              <input type="number" id="insurance_balance" min="0" max="1000000000" step="1000000" value="0" />
+              <input type="text" inputmode="numeric" data-comma-input="true" id="insurance_balance" min="0" max="1000000000" step="1000000" value="0" />
               <span class="unit-label">원</span>
             </div>
             <input type="range" id="insurance_balance_dial" class="living-dial" min="0" max="300000000" step="5000000" value="0" />
@@ -314,7 +314,7 @@
           <div class="form-group">
             <label for="private_payout_years">개인연금 수령기간</label>
             <div class="input-unit-row">
-              <input type="number" id="private_payout_years" min="5" max="40" step="1" value="20" />
+              <input type="text" inputmode="numeric" data-comma-input="true" id="private_payout_years" min="5" max="40" step="1" value="20" />
               <span class="unit-label">년</span>
             </div>
             <input type="range" id="private_years_dial" class="living-dial" min="5" max="40" step="1" value="20" />

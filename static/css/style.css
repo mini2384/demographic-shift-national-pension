@@ -1949,7 +1949,8 @@ th {
   margin-bottom: 10px;
 }
 
-.input-unit-row input[type="number"] {
+.input-unit-row input[type="number"],
+.input-unit-row input[data-comma-input="true"] {
   flex: 1;
   font-weight: 700;
   font-size: 0.98rem;
@@ -1963,16 +1964,20 @@ th {
 }
 
 [data-theme="dark"] .input-unit-row input[type="number"],
+[data-theme="dark"] .input-unit-row input[data-comma-input="true"],
 [data-theme="dark"] .form-group select,
-[data-theme="dark"] .form-group input[type="number"] {
+[data-theme="dark"] .form-group input[type="number"],
+[data-theme="dark"] .form-group input[data-comma-input="true"] {
   background: #24334d;
   color: #f8fafc;
   border-color: #4f678f;
 }
 
 [data-theme="dark"] .input-unit-row input[type="number"]:focus,
+[data-theme="dark"] .input-unit-row input[data-comma-input="true"]:focus,
 [data-theme="dark"] .form-group select:focus,
-[data-theme="dark"] .form-group input[type="number"]:focus {
+[data-theme="dark"] .form-group input[type="number"]:focus,
+[data-theme="dark"] .form-group input[data-comma-input="true"]:focus {
   background: #2b3d5c;
   border-color: var(--primary);
 }
