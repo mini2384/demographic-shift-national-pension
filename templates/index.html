@@ -429,6 +429,21 @@
       </div>
 
       <div id="results-area" class="hidden">
+        <!-- 고령화·제도 변화 스트레스 테스트 바 -->
+        <section class="card stress-test-bar" aria-label="인구구조·제도 변화 스트레스 테스트">
+          <div class="stress-bar-header">
+            <div>
+              <strong>🌏 인구구조·연금 개혁 스트레스 테스트</strong>
+              <small id="stress-mode-desc">현행 2026년 개정 국민연금법(소득대체율 43% · 계수 1.29) 기준으로 계산 중입니다.</small>
+            </div>
+          </div>
+          <div class="stress-btn-group" role="group" aria-label="국민연금 시나리오 선택">
+            <button type="button" class="stress-btn active" data-stress="baseline">현행 기준 (2026 개정)</button>
+            <button type="button" class="stress-btn" data-stress="delay_2y">고령화 지연 (개시 +2년)</button>
+            <button type="button" class="stress-btn" data-stress="cut_15">기금 압박 (수령액 -15%)</button>
+          </div>
+        </section>
+
         <!-- 오른쪽 상단: 은퇴 연금 요약 히어로 카드 + 3대 연금 카드 (주택연금 제외) -->
         <section class="pension-overview-wrap" aria-label="은퇴 연금 한눈에 보기">
           <div class="pension-hero-card">
@@ -459,6 +474,7 @@
               </div>
               <strong id="pillar-nps-val" class="pillar-val">-</strong>
               <small id="pillar-nps-sub" class="pillar-sub">65세 개시</small>
+              <small id="pillar-nps-benchmark" class="pillar-benchmark">-</small>
               <div id="pillar-nps-detail" class="formula-detail-box hidden"></div>
             </article>
             <article class="pillar-card pillar-irp">
@@ -477,6 +493,7 @@
               </div>
               <strong id="pillar-priv-val" class="pillar-val">-</strong>
               <small id="pillar-priv-sub" class="pillar-sub">-</small>
+              <small id="pillar-priv-life-sub" class="pillar-benchmark">-</small>
               <div id="pillar-priv-detail" class="formula-detail-box hidden"></div>
             </article>
           </div>
@@ -609,10 +626,47 @@
           </div>
         </section>
 
+        <!-- 4. 인구구조 변화 & 원자료 인사이트 -->
+        <section class="card demographic-insights-card" aria-label="인구구조 변화 및 원자료 인사이트">
+          <div class="section-header">
+            <h2>4. 인구구조 변화 &amp; 원자료 인사이트</h2>
+            <span class="insight-source-pill">국민연금공단 12개월 통계 · 통계청 2024년 생명표</span>
+          </div>
+
+          <div class="insights-grid">
+            <!-- 좌측: 초고령사회 국민연금 수급 추이 & 실제 수급자 격차 -->
+            <div class="insight-panel">
+              <div class="insight-panel-head">
+                <h3>📈 초고령사회 국민연금 수급 압력</h3>
+                <span id="nps-growth-badge" class="insight-badge">-</span>
+              </div>
+              <p id="nps-growth-summary" class="insight-desc">-</p>
+              <div class="mini-trend-wrap">
+                <svg id="nps-trend-svg" viewBox="0 0 360 115" role="img" aria-label="최근 12개월 노령연금 수급자 수 추이"></svg>
+              </div>
+              <div class="type-compare-wrap">
+                <strong class="sub-block-title">실제 수급자 유형별 월평균 (원자료 기준)</strong>
+                <div id="nps-type-bars" class="type-bars-list"></div>
+              </div>
+            </div>
+
+            <!-- 우측: 통계청 생명표 장수 리스크 & 종신형 vs 확정형 비교 -->
+            <div class="insight-panel">
+              <div class="insight-panel-head">
+                <h3>⏳ 기대수명 연장과 장수 리스크</h3>
+                <span id="longevity-badge" class="insight-badge accent">-</span>
+              </div>
+              <div id="survival-milestones" class="survival-list"></div>
+              <div id="longevity-warning-box" class="longevity-warning"></div>
+              <div id="life-vs-fixed-box" class="life-compare-box"></div>
+            </div>
+          </div>
+        </section>
+
         <!-- 원자료 검증 영역 -->
         <section class="card verification-card">
           <div class="section-header">
-            <h2>4. 원자료 검증 정보</h2>
+            <h2>5. 원자료 검증 정보</h2>
             <div class="action-buttons">
               <a href="https://www.nps.or.kr" target="_blank" rel="noopener noreferrer" class="btn-secondary link-btn">국민연금공단 ↗</a>
               <a href="https://kosis.kr" target="_blank" rel="noopener noreferrer" class="btn-secondary link-btn">KOSIS 생명표 ↗</a>

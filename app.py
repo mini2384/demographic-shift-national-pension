@@ -131,22 +131,44 @@ def load_nps_summary() -> dict:
             "trend": trend,
         }
 
+    overall_trend = []
+    for p in periods:
+        p_total_cnt = int(pd.to_numeric(df[(p, "수급자수")], errors="coerce").fillna(0).sum())
+        p_total_amt = float(pd.to_numeric(df[(p, "금액")], errors="coerce").fillna(0).sum())
+        overall_trend.append({
+            "period": p,
+            "recipients": p_total_cnt,
+            "total_amount": int(p_total_amt),
+            "avg_monthly": round(p_total_amt / p_total_cnt) if p_total_cnt > 0 else 0,
+        })
+
+    first_pt = overall_trend[0] if overall_trend else {"recipients": total_cnt, "total_amount": int(total_amt)}
+    last_pt = overall_trend[-1] if overall_trend else {"recipients": total_cnt, "total_amount": int(total_amt)}
+    recipient_growth_count = last_pt["recipients"] - first_pt["recipients"]
+    recipient_growth_pct = round((recipient_growth_count / first_pt["recipients"]) * 100, 2) if first_pt["recipients"] > 0 else 0.0
+    amount_growth_pct = round(((last_pt["total_amount"] - first_pt["total_amount"]) / first_pt["total_amount"]) * 100, 2) if first_pt["total_amount"] > 0 else 0.0
+
     records["전체 평균"] = {
         "name": "전체 평균",
         "description": PENSION_TYPE_DESCRIPTIONS["전체 평균"],
         "recipients": total_cnt,
         "total_amount": int(total_amt),
         "avg_monthly": round(total_amt / total_cnt) if total_cnt > 0 else 0,
-        "trend": [],
+        "trend": overall_trend,
     }
 
     return {
         "source": "국민연금공단 노령종류별 지급현황",
         "period_range": f"{earliest_period} ~ {latest_period}",
+        "earliest_period": earliest_period,
         "latest_period": latest_period,
         "total_recipients": total_cnt,
         "total_amount": int(total_amt),
         "overall_avg_monthly": records["전체 평균"]["avg_monthly"],
+        "overall_trend": overall_trend,
+        "recipient_growth_count": recipient_growth_count,
+        "recipient_growth_pct": recipient_growth_pct,
+        "amount_growth_pct": amount_growth_pct,
         "records": records,
     }
 
@@ -305,6 +327,25 @@ def calc_life_annuity_monthly(nest_egg: float, retirement_age: int, gender: str,
     annual_gross = nest_egg / pv_factor_years
     monthly_after_tax = (annual_gross / 12.0) * (1.0 - PENSION_INCOME_TAX_RATE)
     return round(monthly_after_tax)
+
+
+def calc_survival_milestones(retirement_age: int, gender: str) -> list[dict]:
+    """생명표 생존자 수(l_x)를 이용해 은퇴 시점 대비 주요 연령대별 생존확률(%) 계산."""
+    sv_map = LIFE_DATA["survivors"][gender]
+    l_retire = sv_map.get(retirement_age, sv_map.get(65, 91814.0))
+    if l_retire <= 0:
+        return []
+
+    milestones = []
+    for age in (80, 85, 90, 95, 100):
+        if age <= retirement_age:
+            continue
+        l_age = sv_map.get(age, 0.0)
+        milestones.append({
+            "age": age,
+            "prob_pct": round((l_age / l_retire) * 100, 1),
+        })
+    return milestones
 
 
 def run_simulation(params: dict) -> dict:
@@ -472,6 +513,30 @@ def run_simulation(params: dict) -> dict:
             "effective_monthly_cost": max(0, add_monthly - round(annual_tax_refund / 12)),
         })
 
+    # 원자료 기반 인구구조·장수 리스크 인사이트 (국민연금 CSV + 통계청 생명표 CSV)
+    custom_sc = scenarios[-1]
+    user_priv_nest_nom = priv_init_nest + custom_sc["estimated_nest_egg"]
+    user_priv_fixed_real = existing_priv_real + calc_real_monthly_payout(custom_sc["estimated_nest_egg"], params["private_payout_years"])
+    user_priv_life_nom = calc_life_annuity_monthly(user_priv_nest_nom, retirement_age, gender)
+    user_priv_life_real = round(user_priv_life_nom / inflation_factor)
+
+    compare_types = []
+    for t_name in ("완전노령연금", "감액노령연금", "조기노령연금", "전체 평균"):
+        rec = NPS_DATA["records"].get(t_name)
+        if rec:
+            compare_types.append({
+                "name": t_name,
+                "avg_monthly": rec["avg_monthly"],
+                "recipients": rec["recipients"],
+            })
+
+    survival_milestones = calc_survival_milestones(retirement_age, gender)
+    priv_end_age = retirement_age + params["private_payout_years"]
+    sv_map = LIFE_DATA["survivors"][gender]
+    l_retire = sv_map.get(retirement_age, sv_map.get(65, 91814.0))
+    l_end = sv_map.get(min(100, priv_end_age), 0.0)
+    survive_past_payout_pct = round((l_end / l_retire) * 100, 1) if l_retire > 0 and priv_end_age <= 100 else 0.0
+
     return {
         "inputs": params,
         "core_metrics": {
@@ -489,6 +554,35 @@ def run_simulation(params: dict) -> dict:
             "required_monthly_for_100pct": required_monthly_for_100pct,
         },
         "scenarios": scenarios,
+        "demographic_insights": {
+            "nps_benchmark": {
+                "selected_type": pension_type,
+                "selected_type_avg": nps_record["avg_monthly"],
+                "full_type_avg": NPS_DATA["records"]["완전노령연금"]["avg_monthly"],
+                "overall_avg": NPS_DATA["overall_avg_monthly"],
+                "total_recipients": NPS_DATA["total_recipients"],
+                "recipient_growth_count": NPS_DATA["recipient_growth_count"],
+                "recipient_growth_pct": NPS_DATA["recipient_growth_pct"],
+                "amount_growth_pct": NPS_DATA["amount_growth_pct"],
+                "period_range": NPS_DATA["period_range"],
+                "earliest_period": NPS_DATA["earliest_period"],
+                "latest_period": NPS_DATA["latest_period"],
+                "overall_trend": NPS_DATA["overall_trend"],
+                "type_comparison": compare_types,
+            },
+            "longevity": {
+                "gender": gender,
+                "retirement_age": retirement_age,
+                "life_expectancy_years": life_expectancy_years,
+                "expected_death_age": round(retirement_age + life_expectancy_years, 1),
+                "survival_milestones": survival_milestones,
+                "private_end_age": priv_end_age,
+                "survive_past_payout_pct": survive_past_payout_pct,
+                "fixed_monthly_real": user_priv_fixed_real,
+                "life_monthly_real": user_priv_life_real,
+                "payout_years": params["private_payout_years"],
+            },
+        },
         "verification": {
             "nps_source": NPS_DATA["source"],
             "nps_period_range": NPS_DATA["period_range"],

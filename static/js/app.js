@@ -18,6 +18,7 @@ let latestResult = null;
 let isSubmitting = false;
 let selectedDepletionMonthlyAdd = 300000;
 let valueMode = "real"; // "real" (물가반영 실질가치, 기본) | "nominal" (명목가치)
+let stressMode = "baseline"; // "baseline" | "delay_2y" | "cut_15"
 
 const targetLivingInput = document.getElementById("target_monthly_living");
 const targetLivingDial = document.getElementById("target_living_dial");
@@ -569,9 +570,30 @@ function getNpsFormulaParams() {
   }
 
   const annualBasic = NPS_STATUTORY_COEFF * (NPS_A_VALUE_2026 + bVal) * payRate;
-  const npsMonthly = Math.round((annualBasic / 12) * modeFactor);
+  let npsMonthly = Math.round((annualBasic / 12) * modeFactor);
+  if (stressMode === "delay_2y") {
+    npsStartAge += 2;
+  } else if (stressMode === "cut_15") {
+    npsMonthly = Math.round(npsMonthly * 0.85);
+  }
   return { bRaw, bVal, months, years, payRate, mode, modeFactor, shiftYears, npsStartAge, npsMonthly };
 }
+
+const STRESS_DESCS = {
+  baseline: "현행 2026년 개정 국민연금법(소득대체율 43% · 계수 1.29) 기준으로 계산 중입니다.",
+  delay_2y: "⚠️ 고령화 스트레스: 수급 개시 연령이 +2년 늦춰져 소득공백기가 늘어난 시나리오입니다.",
+  cut_15: "⚠️ 기금 압박 스트레스: 재정 악화로 국민연금 실질 수령액이 15% 축소된 시나리오입니다.",
+};
+
+document.querySelectorAll(".stress-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    stressMode = btn.dataset.stress || "baseline";
+    document.querySelectorAll(".stress-btn").forEach((b) => b.classList.toggle("active", b === btn));
+    const descEl = document.getElementById("stress-mode-desc");
+    if (descEl) descEl.textContent = STRESS_DESCS[stressMode] || STRESS_DESCS.baseline;
+    recalculateNpsLive();
+  });
+});
 
 function recalculateNpsLive() {
   const { bVal, npsMonthly } = getNpsFormulaParams();
@@ -906,8 +928,24 @@ function updateLiveCompareAndCharts() {
 
   document.getElementById("pillar-nps-val").textContent = formatManWon(npsDisplay);
   document.getElementById("pillar-nps-sub").textContent = valueMode === "real"
-    ? `${npsStartAge}세 개시 · ${modeKorean}`
+    ? `${npsStartAge}세 개시 · ${modeKorean}${stressMode === "cut_15" ? " (-15% 적용)" : ""}`
     : `${npsStartAge}세 개시 · 물가 ${p.inflation_rate}% 연동`;
+
+  const benchEl = document.getElementById("pillar-nps-benchmark");
+  const bench = latestResult.demographic_insights?.nps_benchmark;
+  if (benchEl && bench) {
+    const refAvg = bench.full_type_avg || bench.overall_avg;
+    const ratioPct = refAvg > 0 ? Math.round((npsReal / refAvg) * 100) : 0;
+    benchEl.textContent = `실제 완전노령 평균(${formatManWon(refAvg)})의 ${ratioPct}%`;
+  }
+
+  const privLifeSub = document.getElementById("pillar-priv-life-sub");
+  const lon = latestResult.demographic_insights?.longevity;
+  if (privLifeSub && lon) {
+    privLifeSub.textContent = lon.life_monthly_real > 0
+      ? `생명표 종신형 환산 시 월 ${formatManWon(lon.life_monthly_real)}`
+      : "생명표 종신형 비교 가능";
+  }
 
   const npsDetail = document.getElementById("pillar-nps-detail");
   if (npsDetail) {
@@ -1266,6 +1304,144 @@ function renderVerification(v) {
   `;
 }
 
+function renderNpsTrendSvg(trend) {
+  const svg = document.getElementById("nps-trend-svg");
+  if (!svg || !trend || trend.length < 2) return;
+
+  const W = 360;
+  const H = 115;
+  const padL = 42;
+  const padR = 14;
+  const padT = 16;
+  const padB = 24;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+
+  const vals = trend.map((d) => d.recipients);
+  const minV = Math.min(...vals);
+  const maxV = Math.max(...vals);
+  const span = Math.max(1, maxV - minV);
+
+  const pts = trend.map((d, idx) => {
+    const x = padL + (idx / (trend.length - 1)) * plotW;
+    const y = padT + plotH - ((d.recipients - minV) / span) * plotH;
+    return { x, y, d };
+  });
+
+  const linePath = pts.map((pt, i) => `${i === 0 ? "M" : "L"}${pt.x.toFixed(1)},${pt.y.toFixed(1)}`).join(" ");
+  const areaPath = `${linePath} L${pts[pts.length - 1].x.toFixed(1)},${(padT + plotH).toFixed(1)} L${pts[0].x.toFixed(1)},${(padT + plotH).toFixed(1)} Z`;
+
+  const firstLabel = trend[0].period.replace("년 ", ".").replace("월", "");
+  const lastLabel = trend[trend.length - 1].period.replace("년 ", ".").replace("월", "");
+  const minMan = `${Math.round(minV / 10000).toLocaleString("ko-KR")}만`;
+  const maxMan = `${Math.round(maxV / 10000).toLocaleString("ko-KR")}만`;
+
+  svg.innerHTML = `
+    <defs>
+      <linearGradient id="npsTrendFill" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#2563eb" stop-opacity="0.28" />
+        <stop offset="100%" stop-color="#2563eb" stop-opacity="0.02" />
+      </linearGradient>
+    </defs>
+    <line x1="${padL}" y1="${padT}" x2="${W - padR}" y2="${padT}" stroke="var(--border)" stroke-dasharray="3 3" />
+    <line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" stroke="var(--border)" />
+    <path d="${areaPath}" fill="url(#npsTrendFill)" />
+    <path d="${linePath}" fill="none" stroke="var(--primary)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+    <circle cx="${pts[0].x.toFixed(1)}" cy="${pts[0].y.toFixed(1)}" r="3.2" fill="var(--primary)" />
+    <circle cx="${pts[pts.length - 1].x.toFixed(1)}" cy="${pts[pts.length - 1].y.toFixed(1)}" r="3.8" fill="var(--accent)" />
+    <text x="${padL - 5}" y="${padT + 4}" text-anchor="end" font-size="9.5" fill="var(--muted)">${maxMan}</text>
+    <text x="${padL - 5}" y="${padT + plotH + 3}" text-anchor="end" font-size="9.5" fill="var(--muted)">${minMan}</text>
+    <text x="${padL}" y="${H - 6}" text-anchor="start" font-size="9.5" fill="var(--muted)">${firstLabel}</text>
+    <text x="${W - padR}" y="${H - 6}" text-anchor="end" font-size="9.5" fill="var(--muted)">${lastLabel}</text>
+  `;
+}
+
+function renderDemographicInsights(res) {
+  const ins = res?.demographic_insights;
+  if (!ins) return;
+
+  const bench = ins.nps_benchmark;
+  const lon = ins.longevity;
+
+  if (bench) {
+    const growthMan = Math.round(bench.recipient_growth_count / 10000);
+    document.getElementById("nps-growth-badge").textContent =
+      `1년 새 +${growthMan.toLocaleString("ko-KR")}만 명 (+${bench.recipient_growth_pct}%)`;
+    document.getElementById("nps-growth-summary").textContent =
+      `${bench.period_range} 원자료 기준 노령연금 수급자가 ${Math.round(bench.total_recipients / 10000).toLocaleString("ko-KR")}만 명에 달하며, 월 지급총액도 같은 기간 ${bench.amount_growth_pct}% 증가했습니다.`;
+
+    renderNpsTrendSvg(bench.overall_trend);
+
+    const barsEl = document.getElementById("nps-type-bars");
+    if (barsEl && bench.type_comparison) {
+      const maxAvg = Math.max(...bench.type_comparison.map((t) => t.avg_monthly), 1);
+      barsEl.innerHTML = bench.type_comparison
+        .map((t) => {
+          const wPct = Math.round((t.avg_monthly / maxAvg) * 100);
+          const isFull = t.name === "완전노령연금";
+          return `
+            <div class="type-bar-row">
+              <div class="type-bar-meta">
+                <span>${t.name}</span>
+                <strong>월 ${formatManWon(t.avg_monthly)} <small>(${Math.round(t.recipients / 10000).toLocaleString("ko-KR")}만명)</small></strong>
+              </div>
+              <div class="type-bar-track">
+                <div class="type-bar-fill ${isFull ? "is-full" : ""}" style="width: ${wPct}%"></div>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+    }
+  }
+
+  if (lon) {
+    document.getElementById("longevity-badge").textContent =
+      `${lon.gender} 기대수명 약 ${lon.expected_death_age}세`;
+
+    const survEl = document.getElementById("survival-milestones");
+    if (survEl) {
+      survEl.innerHTML = lon.survival_milestones
+        .map(
+          (m) => `
+          <div class="survival-row">
+            <span class="survival-age">만 ${m.age}세 생존확률</span>
+            <div class="survival-track">
+              <div class="survival-fill" style="width: ${m.prob_pct}%"></div>
+            </div>
+            <strong class="survival-pct">${m.prob_pct}%</strong>
+          </div>
+        `
+        )
+        .join("");
+    }
+
+    const warnEl = document.getElementById("longevity-warning-box");
+    if (warnEl) {
+      const endAge = lon.private_end_age;
+      const pct = lon.survive_past_payout_pct;
+      warnEl.innerHTML =
+        endAge < lon.expected_death_age
+          ? `⚠️ <strong>장수 리스크 알림:</strong> 현재 개인연금 수령 종료(${endAge}세) 이후에도 ${lon.gender} 은퇴자의 <strong>${pct}%</strong>가 생존합니다. 기대수명(${lon.expected_death_age}세)까지 노후 공백을 점검해 보세요.`
+          : `✅ <strong>장수 대비 양호:</strong> 설정한 개인연금 수령 종료(${endAge}세)가 통계청 기대수명(${lon.expected_death_age}세) 이상으로 설계되어 있습니다.`;
+    }
+
+    const cmpEl = document.getElementById("life-vs-fixed-box");
+    if (cmpEl) {
+      cmpEl.innerHTML = `
+        <div class="life-cmp-item">
+          <span>확정기간형 (${lon.payout_years}년 분할 · 세후)</span>
+          <strong>월 ${formatManWon(lon.fixed_monthly_real)}</strong>
+        </div>
+        <div class="life-cmp-item is-life">
+          <span>생명표 생존확률 종신형 (세후)</span>
+          <strong>월 ${formatManWon(lon.life_monthly_real)}</strong>
+        </div>
+      `;
+    }
+  }
+}
+
 function buildMarkdownReport(res) {
   const m = res.core_metrics;
   const p = res.inputs;
@@ -1599,6 +1775,7 @@ function renderResults(res) {
   selectedDepletionMonthlyAdd = getPrivateMonthlyAdd();
   renderDepletionTabs();
   updateLiveCompareAndCharts();
+  renderDemographicInsights(res);
   renderVerification(res.verification);
 
   emptyState.classList.add("hidden");

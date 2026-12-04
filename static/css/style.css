@@ -2602,3 +2602,261 @@ body.intro-active {
     opacity 0.85s cubic-bezier(0.22, 1, 0.36, 1),
     transform 0.85s cubic-bezier(0.22, 1, 0.36, 1);
 }
+
+/* ---------------------------------------------------------------------------
+   인구구조·제도 변화 스트레스 테스트 바 & 원자료 인사이트 섹션
+   --------------------------------------------------------------------------- */
+.stress-test-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  margin-bottom: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--primary);
+}
+
+.stress-bar-header strong {
+  display: block;
+  font-size: 0.92rem;
+  color: var(--text);
+}
+
+.stress-bar-header small {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.stress-btn-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.stress-btn {
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-alt);
+  color: var(--text);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.stress-btn:hover {
+  border-color: var(--primary);
+}
+
+.stress-btn.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+}
+
+.pillar-benchmark {
+  display: block;
+  font-size: 0.72rem;
+  color: var(--muted);
+  margin-top: 1px;
+}
+
+.insight-source-pill {
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  color: var(--muted);
+}
+
+.insights-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16px;
+  margin-top: 10px;
+}
+
+@media (max-width: 820px) {
+  .insights-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.insight-panel {
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.insight-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.insight-panel-head h3 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.insight-badge {
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(37, 99, 235, 0.12);
+  color: var(--primary);
+}
+
+.insight-badge.accent {
+  background: var(--accent-light);
+  color: var(--accent);
+}
+
+.insight-desc {
+  margin: 0;
+  font-size: 0.81rem;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.mini-trend-wrap {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 8px;
+}
+
+.mini-trend-wrap svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.sub-block-title {
+  display: block;
+  font-size: 0.8rem;
+  margin-bottom: 8px;
+  color: var(--text);
+}
+
+.type-bars-list,
+.survival-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.type-bar-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.77rem;
+  margin-bottom: 3px;
+}
+
+.type-bar-meta small {
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.type-bar-track,
+.survival-track {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--track-bg);
+  overflow: hidden;
+}
+
+.type-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: #64748b;
+  transition: width 0.35s ease;
+}
+
+.type-bar-fill.is-full {
+  background: var(--primary);
+}
+
+.survival-row {
+  display: grid;
+  grid-template-columns: 96px 1fr 44px;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.78rem;
+}
+
+.survival-age {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.survival-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--primary) 0%, var(--accent) 100%);
+  transition: width 0.35s ease;
+}
+
+.survival-pct {
+  text-align: right;
+  color: var(--text);
+}
+
+.longevity-warning {
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: var(--highlight-bg);
+  border: 1px solid var(--highlight-border);
+  font-size: 0.79rem;
+  line-height: 1.5;
+  color: var(--text);
+}
+
+.life-compare-box {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.life-cmp-item {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.life-cmp-item span {
+  font-size: 0.73rem;
+  color: var(--muted);
+}
+
+.life-cmp-item strong {
+  font-size: 0.94rem;
+  color: var(--text);
+}
+
+.life-cmp-item.is-life {
+  border-color: var(--accent);
+}
+
+.life-cmp-item.is-life strong {
+  color: var(--accent);
+}
