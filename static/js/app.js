@@ -2355,3 +2355,182 @@ downloadBtn.addEventListener("click", () => {
     }
   });
 })();
+
+// ---------------------------------------------------------------------------
+// 내 자율 프리셋 (최대 5개, localStorage 저장)
+// ---------------------------------------------------------------------------
+(function initCustomPresets() {
+  const STORAGE_KEY = "ypp_custom_presets_v1";
+  const MAX_PRESETS = 5;
+  const listEl = document.getElementById("custom-preset-list");
+  const countEl = document.getElementById("custom-preset-count");
+  const saveBtn = document.getElementById("save-custom-preset-btn");
+  if (!listEl || !saveBtn) return;
+
+  let activeCustomId = null;
+
+  const loadPresets = () => {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+      return Array.isArray(parsed) ? parsed.slice(0, MAX_PRESETS) : [];
+    } catch {
+      return [];
+    }
+  };
+
+  const savePresets = (items) => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(items.slice(0, MAX_PRESETS)));
+  };
+
+  const captureCurrentConfig = () => ({
+    current_age: parseNumberInput(document.getElementById("current_age")?.value) || 28,
+    retirement_age: parseNumberInput(document.getElementById("retirement_age")?.value) || 65,
+    gender: document.getElementById("gender")?.value || "전체",
+    life_expectancy_age: parseNumberInput(document.getElementById("life_expectancy_age")?.value) || 87,
+    target_monthly_living: parseNumberInput(document.getElementById("target_monthly_living")?.value) || 2500000,
+    inflation_toggle: Boolean(document.getElementById("inflation_toggle")?.checked),
+    inflation_rate: parseNumberInput(document.getElementById("inflation_rate")?.value) ?? 2.0,
+    nps_calc_mode: npsCalcMode,
+    nps_actual_type: document.getElementById("nps_actual_type_select")?.value || "완전노령연금",
+    nps_months: parseNumberInput(document.getElementById("nps_months_input")?.value) || 240,
+    avg_monthly_income: parseNumberInput(document.getElementById("avg_monthly_income")?.value) || 3500000,
+    nps_mode: document.querySelector(".receive-mode-btn.active")?.dataset.mode || "normal",
+    irp_current_balance: parseNumberInput(document.getElementById("irp_current_balance")?.value) || 0,
+    irp_return_rate: parseNumberInput(document.getElementById("irp_return_rate")?.value) ?? 4.0,
+    irp_mode: document.querySelector(".irp-mode-btn.active")?.dataset.irpmode || "annuity",
+    irp_payout_years: parseNumberInput(document.getElementById("irp_payout_years")?.value) || 22,
+    irp_sync_life: Boolean(document.getElementById("irp_sync_life")?.checked),
+    private_current_balance: parseNumberInput(document.getElementById("private_current_balance")?.value) || 0,
+    custom_monthly_add: parseNumberInput(document.getElementById("custom_monthly_add")?.value) || 0,
+    annual_return_rate: parseNumberInput(document.getElementById("annual_return_rate")?.value) ?? 4.5,
+    insurance_balance: parseNumberInput(document.getElementById("insurance_balance")?.value) || 0,
+    private_payout_years: parseNumberInput(document.getElementById("private_payout_years")?.value) || 22,
+    private_sync_life: Boolean(document.getElementById("private_sync_life")?.checked),
+    value_mode: valueMode,
+  });
+
+  const applyCustomConfig = (cfg) => {
+    document.querySelectorAll(".persona-btn").forEach((b) => b.classList.remove("active"));
+
+    const setPairVal = (inputId, dialId, val) => {
+      const inp = document.getElementById(inputId);
+      const dial = document.getElementById(dialId);
+      if (inp) setNumericInputValue(inp, val);
+      if (dial) dial.value = Math.min(Number(dial.max), Math.max(Number(dial.min), val));
+    };
+
+    if (document.getElementById("gender")) document.getElementById("gender").value = cfg.gender || "전체";
+    setPairVal("current_age", "current_age_dial", cfg.current_age);
+    setPairVal("retirement_age", "retirement_age_dial", cfg.retirement_age);
+    setPairVal("life_expectancy_age", "life_expectancy_dial", cfg.life_expectancy_age);
+    syncLivingCostUI(cfg.target_monthly_living, "preset");
+
+    if (inflationToggle && inflationControls) {
+      inflationToggle.checked = Boolean(cfg.inflation_toggle);
+      inflationControls.classList.toggle("hidden", !cfg.inflation_toggle);
+    }
+    setPairVal("inflation_rate", "inflation_rate_dial", cfg.inflation_rate);
+
+    if (npsActualSelect && cfg.nps_actual_type) npsActualSelect.value = cfg.nps_actual_type;
+    setPairVal("avg_monthly_income", "avg_income_dial", cfg.avg_monthly_income);
+    document.querySelectorAll(".receive-mode-btn").forEach((b) => {
+      b.classList.toggle("active", b.dataset.mode === (cfg.nps_mode || "normal"));
+    });
+    syncNpsMonths(cfg.nps_months);
+    setNpsCalcMode(cfg.nps_calc_mode || "formula", true);
+
+    setPairVal("irp_current_balance", "irp_balance_dial", cfg.irp_current_balance);
+    setPairVal("irp_return_rate", "irp_return_dial", cfg.irp_return_rate);
+    document.querySelectorAll(".irp-mode-btn").forEach((b) => {
+      b.classList.toggle("active", b.dataset.irpmode === (cfg.irp_mode || "annuity"));
+    });
+    const irpSyncEl = document.getElementById("irp_sync_life");
+    if (irpSyncEl) irpSyncEl.checked = Boolean(cfg.irp_sync_life);
+    setPairVal("irp_payout_years", "irp_years_dial", cfg.irp_payout_years);
+
+    setPairVal("private_current_balance", "private_balance_dial", cfg.private_current_balance);
+    setPairVal("custom_monthly_add", "custom_monthly_dial", cfg.custom_monthly_add);
+    setPairVal("annual_return_rate", "annual_return_dial", cfg.annual_return_rate);
+    setPairVal("insurance_balance", "insurance_balance_dial", cfg.insurance_balance);
+    const privSyncEl = document.getElementById("private_sync_life");
+    if (privSyncEl) privSyncEl.checked = Boolean(cfg.private_sync_life);
+    setPairVal("private_payout_years", "private_years_dial", cfg.private_payout_years);
+
+    selectedDepletionMonthlyAdd = cfg.custom_monthly_add;
+    updatePayoutLifeHints();
+
+    if (cfg.value_mode && cfg.value_mode !== valueMode) {
+      document.querySelector(`.mode-btn[data-mode="${cfg.value_mode}"]`)?.click();
+    }
+
+    document.querySelectorAll(".rate-preset-btn").forEach((b) => {
+      b.classList.toggle("active", Number(b.dataset.rate) === cfg.annual_return_rate);
+    });
+    document.querySelectorAll(".income-preset-btn").forEach((b) => {
+      b.classList.toggle("active", Number(b.dataset.income) === cfg.avg_monthly_income);
+    });
+
+    if (latestResult && !resultsArea.classList.contains("hidden")) {
+      form.dispatchEvent(new Event("submit", { cancelable: true }));
+    }
+  };
+
+  const renderPresets = () => {
+    const items = loadPresets();
+    if (countEl) countEl.textContent = String(items.length);
+    saveBtn.disabled = items.length >= MAX_PRESETS;
+    saveBtn.textContent = items.length >= MAX_PRESETS ? "최대 5개 저장됨" : "+ 현재 설정 저장";
+
+    if (items.length === 0) {
+      listEl.innerHTML = `<span class="custom-preset-empty">아직 저장된 자율 프리셋이 없습니다.</span>`;
+      return;
+    }
+
+    listEl.innerHTML = items
+      .map(
+        (item) => `
+        <div class="custom-preset-chip ${item.id === activeCustomId ? "active" : ""}">
+          <button type="button" class="custom-preset-apply" data-cid="${item.id}" title="클릭하여 설정 불러오기">${escapeHtml(item.name)}</button>
+          <button type="button" class="custom-preset-del" data-del="${item.id}" aria-label="${escapeHtml(item.name)} 삭제" title="삭제">✕</button>
+        </div>
+      `
+      )
+      .join("");
+
+    listEl.querySelectorAll(".custom-preset-apply").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const found = loadPresets().find((p) => p.id === btn.dataset.cid);
+        if (!found) return;
+        activeCustomId = found.id;
+        applyCustomConfig(found.config);
+        renderPresets();
+      });
+    });
+
+    listEl.querySelectorAll(".custom-preset-del").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const next = loadPresets().filter((p) => p.id !== btn.dataset.del);
+        if (activeCustomId === btn.dataset.del) activeCustomId = null;
+        savePresets(next);
+        renderPresets();
+      });
+    });
+  };
+
+  saveBtn.addEventListener("click", () => {
+    const items = loadPresets();
+    if (items.length >= MAX_PRESETS) return;
+    const cfg = captureCurrentConfig();
+    const defaultName = `내 설정 ${items.length + 1} (${cfg.current_age}세 · ${Math.round(cfg.target_monthly_living / 10000)}만)`;
+    const inputName = window.prompt("저장할 자율 프리셋 이름을 입력하세요:", defaultName);
+    if (inputName === null) return;
+    const finalName = inputName.trim() || defaultName;
+    const id = `cp_${Date.now()}`;
+    items.push({ id, name: finalName, config: cfg });
+    activeCustomId = id;
+    savePresets(items);
+    renderPresets();
+  });
+
+  renderPresets();
+})();
