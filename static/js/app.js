@@ -1270,15 +1270,32 @@ function updateLiveCompareAndCharts() {
 
   const npsDetail = document.getElementById("pillar-nps-detail");
   if (npsDetail) {
-    const payLabel = npsF.months >= 240
-      ? `(1 + 0.05×${(npsF.years - 20).toFixed(1)}년)`
-      : `(0.5 + 0.05×${Math.max(0, npsF.years - 10).toFixed(1)}년)`;
-    const baseEq = `1.29 × (A ${formatManWon(NPS_A_VALUE_2026)} + B ${formatManWon(npsF.bVal)}) × ${payLabel} ÷ 12${modeStr} = ${formatWon(npsReal)}`;
-    npsDetail.innerHTML = `
-      <p><b>출처:</b> 국민연금법 제51조 기본연금액 산식 (2026년 개정 소득대체율 43%·계수 1.29, B값 상하한 39만~637만 적용)</p>
-      <code>${valueMode === "real" ? baseEq : `${formatWon(npsReal)} × (1+${p.inflation_rate}%)^${m.years_to_retire}년 = ${formatWon(npsNom)}`}</code>
-      <p>2026년 개정 기준 계수 1.29에 (A+B)와 가입기간 지급률(${(npsF.payRate * 100).toFixed(0)}%)을 곱하고 12개월로 나눈 법정 산식이에요.</p>
-    `;
+    if (npsCalcMode === "actual") {
+      const info = getActualTypeMeta(npsF.selectedType);
+      const manCnt = Math.round(info.recipients / 10000).toLocaleString("ko-KR");
+      const sign = (info.growth_pct || 0) >= 0 ? "+" : "";
+      const stressSuffix = stressConfig.npsCutPct !== 0
+        ? ` × ${(1 + stressConfig.npsCutPct / 100).toFixed(2)} = ${formatWon(npsReal)}`
+        : "";
+      const actualEq = valueMode === "real"
+        ? `${npsF.selectedType} 원자료 월평균 ${formatWon(info.avg_monthly)}${stressSuffix}`
+        : `${formatWon(npsReal)} × (1+${p.inflation_rate}%)^${m.years_to_retire}년 = ${formatWon(npsNom)}`;
+      npsDetail.innerHTML = `
+        <p><b>출처:</b> ${latestResult.verification?.nps_source || "국민연금공단 노령종류별 지급현황"} (${latestResult.verification?.nps_latest_period || "최신월"} 기준)</p>
+        <code>${actualEq}</code>
+        <p>별도 산식 계산 없이 실제 수급자 <strong>${manCnt}만 명(${info.share_pct}%)</strong>의 통계 평균값(1년 증감 ${sign}${info.growth_pct}%)을 그대로 반영했어요.</p>
+      `;
+    } else {
+      const payLabel = npsF.months >= 240
+        ? `(1 + 0.05×${(npsF.years - 20).toFixed(1)}년)`
+        : `(0.5 + 0.05×${Math.max(0, npsF.years - 10).toFixed(1)}년)`;
+      const baseEq = `1.29 × (A ${formatManWon(NPS_A_VALUE_2026)} + B ${formatManWon(npsF.bVal)}) × ${payLabel} ÷ 12${modeStr} = ${formatWon(npsReal)}`;
+      npsDetail.innerHTML = `
+        <p><b>출처:</b> 국민연금법 제51조 기본연금액 산식 (2026년 개정 소득대체율 43%·계수 1.29, B값 상하한 39만~637만 적용)</p>
+        <code>${valueMode === "real" ? baseEq : `${formatWon(npsReal)} × (1+${p.inflation_rate}%)^${m.years_to_retire}년 = ${formatWon(npsNom)}`}</code>
+        <p>2026년 개정 기준 계수 1.29에 (A+B)와 가입기간 지급률(${(npsF.payRate * 100).toFixed(0)}%)을 곱하고 12개월로 나눈 법정 산식이에요.</p>
+      `;
+    }
   }
 
   const irpNestDisp = valueMode === "real" ? customSc.irp_nest_real : customSc.irp_nest_nom;
