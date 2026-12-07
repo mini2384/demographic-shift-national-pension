@@ -3644,13 +3644,12 @@ body.intro-active {
 }
 
 .passion-empty-card {
-  min-height: 340px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
   text-align: center;
-  gap: 8px;
+  gap: 16px;
+  padding: 24px;
 }
 
 .passion-empty-card h2 {
@@ -3658,10 +3657,13 @@ body.intro-active {
   font-size: 1.35rem;
 }
 
-.passion-placeholder {
-  margin: 0;
-  font-size: 0.92rem;
-  color: var(--muted);
+.passion-comic-img {
+  width: min(760px, 100%);
+  height: auto;
+  display: block;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  box-shadow: 0 18px 44px rgba(15, 23, 42, 0.16);
 }
 
 /* 원자료 인사이트 확장 KPI·비교표·출처 카드 */

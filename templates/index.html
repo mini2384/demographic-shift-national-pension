@@ -72,7 +72,7 @@
         <span class="nav-item-num">03</span>
         <span class="nav-item-text">
           <strong>우리들의 열정</strong>
-          <small>프로젝트 스토리 (준비 중)</small>
+          <small>우리들의 프로젝트 비하인드</small>
         </span>
       </button>
     </nav>
@@ -908,11 +908,17 @@
     </section>
   </main>
 
-  <!-- 페이지 3: 우리들의 열정 (추후 내용 추가용 빈 페이지) -->
+  <!-- 페이지 3: 우리들의 열정 -->
   <main id="page-passion" class="container single-page-wrap hidden">
     <section class="card passion-empty-card" aria-label="우리들의 열정">
-      <h2>우리들의 열정</h2>
-      <p class="passion-placeholder">추후 내용이 추가될 예정입니다.</p>
+      <div class="passion-head">
+        <h2>우리들의 열정</h2>
+      </div>
+      <img
+        src="{{ url_for('static', filename='img/passion-comic.jpg') }}"
+        alt="우리들의 열정 — 그래도 우리는 포기하지 않았다!"
+        class="passion-comic-img"
+      />
     </section>
   </main>
 
