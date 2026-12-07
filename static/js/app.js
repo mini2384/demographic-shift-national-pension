@@ -1754,30 +1754,6 @@ function renderDemographicInsights(res) {
     const ratioGap = bench.overall_avg > 0 ? (bench.full_type_avg / bench.overall_avg).toFixed(2) : "-";
     if (kpiGap) kpiGap.textContent = `${ratioGap}배 격차`;
     if (kpiGapSub) kpiGapSub.textContent = `완전 ${formatManWon(bench.full_type_avg)} vs 평균 ${formatManWon(bench.overall_avg)}`;
-
-    renderNpsAvgTrendSvg(bench.overall_trend);
-
-    const budgetEl = document.getElementById("nps-budget-shares");
-    if (budgetEl && bench.all_types) {
-      const topTypes = bench.all_types.slice(0, 5);
-      budgetEl.innerHTML = topTypes
-        .map((t) => {
-          const pct = t.amount_share_pct ?? 0;
-          const eok = Math.round((t.total_amount || 0) / 100000000).toLocaleString("ko-KR");
-          return `
-            <div class="budget-share-row">
-              <div class="type-bar-meta">
-                <span>${t.name}</span>
-                <strong>${pct}% <small>(월 ${eok}억 원)</small></strong>
-              </div>
-              <div class="type-bar-track">
-                <div class="type-bar-fill ${t.name === "완전노령연금" ? "is-full" : ""}" style="width: ${Math.min(100, pct)}%"></div>
-              </div>
-            </div>
-          `;
-        })
-        .join("");
-    }
   }
 
   if (lon && lon.gender_age_matrix) {
@@ -1789,25 +1765,6 @@ function renderDemographicInsights(res) {
       const fLe = row65.genders["여자"]?.life_expectancy;
       kpiLife.textContent = `남 ${mLe}년 · 여 ${fLe}년`;
       if (kpiLifeSub) kpiLifeSub.textContent = `65세 기준 여성 +${(fLe - mLe).toFixed(1)}년 더 생존`;
-    }
-
-    const tbody = document.getElementById("life-gender-table-body");
-    if (tbody) {
-      tbody.innerHTML = lon.gender_age_matrix
-        .map((r) => {
-          const all = r.genders["전체"];
-          const man = r.genders["남자"];
-          const wom = r.genders["여자"];
-          return `
-            <tr class="${r.age === 65 ? "is-highlight-row" : ""}">
-              <td><strong>만 ${r.age}세</strong></td>
-              <td>${all.life_expectancy}년 <small>(${all.expected_age}세)</small></td>
-              <td>${man.life_expectancy}년 <small>(${man.survive_90_pct}%)</small></td>
-              <td>${wom.life_expectancy}년 <small>(${wom.survive_90_pct}%)</small></td>
-            </tr>
-          `;
-        })
-        .join("");
     }
   }
 
