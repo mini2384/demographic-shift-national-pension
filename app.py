@@ -776,11 +776,21 @@ def index():
         for k, v in NPS_DATA["records"].items()
         if k != "전체 평균"
     ]
+    default_params, _ = validate_inputs({
+        "current_age": 28,
+        "retirement_age": 65,
+        "target_monthly_living": 2500000,
+        "custom_monthly_add": 300000,
+        "private_payout_years": 22,
+    })
+    initial_insights = run_simulation(default_params)["demographic_insights"]
+
     return render_template(
         "index.html",
         pension_types=pension_types,
         life_expectancy_table=LIFE_DATA["life_expectancy"],
         life_survivors_table=LIFE_DATA["survivors"],
+        initial_insights=initial_insights,
         nps_meta={
             "source": NPS_DATA["source"],
             "period_range": NPS_DATA["period_range"],

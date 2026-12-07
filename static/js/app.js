@@ -1635,6 +1635,7 @@ function renderDemographicInsights(res) {
           const chosen = rowBtn.dataset.type;
           if (npsActualSelect) npsActualSelect.value = chosen;
           setNpsCalcMode("actual");
+          renderDemographicInsights(latestResult || { demographic_insights: window.INITIAL_INSIGHTS });
         });
       });
     }
@@ -2449,4 +2450,79 @@ downloadBtn.addEventListener("click", () => {
       updateDynamicYear(btn.dataset.year);
     });
   });
+})();
+
+// ---------------------------------------------------------------------------
+// 우측 상단 메뉴 슬라이드 드로어 & 멀티 페이지 전환 (입력 상태 유지)
+// ---------------------------------------------------------------------------
+(function initNavigationDrawer() {
+  const menuBtn = document.getElementById("menu-toggle-btn");
+  const drawer = document.getElementById("nav-drawer");
+  const backdrop = document.getElementById("nav-drawer-backdrop");
+  const closeBtn = document.getElementById("nav-drawer-close");
+  const navItems = document.querySelectorAll(".nav-drawer-item");
+
+  const pages = {
+    simulator: document.getElementById("page-simulator"),
+    insights: document.getElementById("page-insights"),
+    passion: document.getElementById("page-passion"),
+  };
+
+  if (!menuBtn || !drawer || !backdrop) return;
+
+  const openDrawer = () => {
+    backdrop.classList.remove("hidden");
+    requestAnimationFrame(() => {
+      backdrop.classList.add("is-open");
+      drawer.classList.add("is-open");
+    });
+    drawer.setAttribute("aria-hidden", "false");
+    menuBtn.setAttribute("aria-expanded", "true");
+  };
+
+  const closeDrawer = () => {
+    drawer.classList.remove("is-open");
+    backdrop.classList.remove("is-open");
+    drawer.setAttribute("aria-hidden", "true");
+    menuBtn.setAttribute("aria-expanded", "false");
+    setTimeout(() => {
+      if (!drawer.classList.contains("is-open")) {
+        backdrop.classList.add("hidden");
+      }
+    }, 360);
+  };
+
+  const switchPage = (pageKey) => {
+    if (!pages[pageKey]) return;
+    Object.entries(pages).forEach(([key, el]) => {
+      if (el) el.classList.toggle("hidden", key !== pageKey);
+    });
+    navItems.forEach((item) => {
+      item.classList.toggle("active", item.dataset.page === pageKey);
+    });
+    if (pageKey === "insights") {
+      renderDemographicInsights(latestResult || { demographic_insights: window.INITIAL_INSIGHTS });
+    }
+    closeDrawer();
+  };
+
+  menuBtn.addEventListener("click", () => {
+    if (drawer.classList.contains("is-open")) closeDrawer();
+    else openDrawer();
+  });
+  closeBtn?.addEventListener("click", closeDrawer);
+  backdrop.addEventListener("click", closeDrawer);
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && drawer.classList.contains("is-open")) {
+      closeDrawer();
+    }
+  });
+
+  navItems.forEach((item) => {
+    item.addEventListener("click", () => switchPage(item.dataset.page));
+  });
+
+  if (window.INITIAL_INSIGHTS) {
+    renderDemographicInsights({ demographic_insights: window.INITIAL_INSIGHTS });
+  }
 })();

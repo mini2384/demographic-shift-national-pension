@@ -3452,3 +3452,214 @@ body.intro-active {
   font-size: 0.73rem;
   color: var(--muted);
 }
+
+/* ---------------------------------------------------------------------------
+   우측 상단 메뉴 버튼 & 오른쪽 변 전체 슬라이드 드로어 & 멀티 페이지
+   --------------------------------------------------------------------------- */
+.menu-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: 1px solid var(--primary);
+  background: var(--primary);
+  color: #ffffff;
+  font-size: 0.88rem;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(26, 75, 140, 0.25);
+  transition: transform 0.15s ease, filter 0.15s ease, box-shadow 0.15s ease;
+}
+
+.menu-toggle-btn:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.08);
+  box-shadow: 0 6px 16px rgba(26, 75, 140, 0.34);
+}
+
+.menu-icon {
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.nav-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9400;
+  background: rgba(11, 17, 32, 0.42);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  opacity: 0;
+  transition: opacity 0.32s ease;
+}
+
+.nav-drawer-backdrop.is-open {
+  opacity: 1;
+}
+
+.nav-drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(320px, 82vw);
+  z-index: 9500;
+  background: var(--surface);
+  border-left: 1px solid var(--border);
+  box-shadow: -16px 0 48px rgba(15, 23, 42, 0.22);
+  display: flex;
+  flex-direction: column;
+  padding: 22px 18px;
+  transform: translateX(100%);
+  visibility: hidden;
+  transition:
+    transform 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0.36s;
+}
+
+.nav-drawer.is-open {
+  transform: translateX(0);
+  visibility: visible;
+}
+
+[data-theme="dark"] .nav-drawer {
+  box-shadow: -18px 0 54px rgba(0, 0, 0, 0.6);
+}
+
+.nav-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 14px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+  font-size: 1.02rem;
+  color: var(--text);
+}
+
+.nav-drawer-close {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: border-color 0.15s, color 0.15s;
+}
+
+.nav-drawer-close:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.nav-drawer-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.nav-drawer-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  padding: 13px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+  color: var(--text);
+  cursor: pointer;
+  opacity: 0;
+  transform: translateY(-8px);
+  transition:
+    opacity 0.28s ease,
+    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.15s,
+    background 0.15s;
+}
+
+.nav-drawer.is-open .nav-drawer-item {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.nav-drawer.is-open .nav-drawer-item:nth-child(1) { transition-delay: 0.06s; }
+.nav-drawer.is-open .nav-drawer-item:nth-child(2) { transition-delay: 0.12s; }
+.nav-drawer.is-open .nav-drawer-item:nth-child(3) { transition-delay: 0.18s; }
+
+.nav-drawer-item:hover {
+  border-color: var(--primary);
+  background: var(--surface);
+}
+
+.nav-drawer-item.active {
+  border-color: var(--primary);
+  background: rgba(37, 99, 235, 0.09);
+}
+
+.nav-item-num {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 0.74rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.nav-drawer-item.active .nav-item-num {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+}
+
+.nav-item-text strong {
+  display: block;
+  font-size: 0.9rem;
+  color: var(--text);
+}
+
+.nav-item-text small {
+  display: block;
+  font-size: 0.74rem;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.single-page-wrap {
+  padding-bottom: 36px;
+}
+
+.passion-empty-card {
+  min-height: 340px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 8px;
+}
+
+.passion-empty-card h2 {
+  margin: 0;
+  font-size: 1.35rem;
+}
+
+.passion-placeholder {
+  margin: 0;
+  font-size: 0.92rem;
+  color: var(--muted);
+}

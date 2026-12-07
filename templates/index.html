@@ -37,12 +37,48 @@
             <span id="theme-icon">🌙</span>
             <span id="theme-label">다크모드</span>
           </button>
+          <button type="button" id="menu-toggle-btn" class="menu-toggle-btn" aria-expanded="false" aria-controls="nav-drawer" aria-label="메뉴 열기">
+            <span class="menu-icon" aria-hidden="true">☰</span>
+            <span>메뉴</span>
+          </button>
         </div>
       </div>
     </div>
   </header>
 
-  <main class="container main-grid">
+  <!-- 오른쪽 변 전체에서 밀려나오는 슬라이드 메뉴 드로어 -->
+  <div id="nav-drawer-backdrop" class="nav-drawer-backdrop hidden" aria-hidden="true"></div>
+  <aside id="nav-drawer" class="nav-drawer" role="dialog" aria-modal="true" aria-label="페이지 메뉴" aria-hidden="true">
+    <div class="nav-drawer-head">
+      <strong>메뉴</strong>
+      <button type="button" id="nav-drawer-close" class="nav-drawer-close" aria-label="메뉴 닫기">✕</button>
+    </div>
+    <nav class="nav-drawer-list" aria-label="화면 이동">
+      <button type="button" class="nav-drawer-item active" data-page="simulator">
+        <span class="nav-item-num">01</span>
+        <span class="nav-item-text">
+          <strong>연금 비교 시뮬레이터</strong>
+          <small>내 조건 입력 및 노후 현금흐름 비교</small>
+        </span>
+      </button>
+      <button type="button" class="nav-drawer-item" data-page="insights">
+        <span class="nav-item-num">02</span>
+        <span class="nav-item-text">
+          <strong>원자료 인사이트</strong>
+          <small>인구구조 변화 · 8개 유형 · 생명표 분석</small>
+        </span>
+      </button>
+      <button type="button" class="nav-drawer-item" data-page="passion">
+        <span class="nav-item-num">03</span>
+        <span class="nav-item-text">
+          <strong>우리들의 열정</strong>
+          <small>프로젝트 스토리 (준비 중)</small>
+        </span>
+      </button>
+    </nav>
+  </aside>
+
+  <main id="page-simulator" class="container main-grid">
     <div class="left-column">
     <!-- 연령·상황별 빠른 프리셋 카드 (1번 위) -->
     <section class="card preset-card" aria-label="연령별 빠른 프리셋">
@@ -740,48 +776,10 @@
           </div>
         </section>
 
-        <!-- 4. 인구구조 변화 & 원자료 인사이트 -->
-        <section class="card demographic-insights-card" aria-label="인구구조 변화 및 원자료 인사이트">
-          <div class="section-header">
-            <h2>4. 인구구조 변화 &amp; 원자료 인사이트</h2>
-            <span class="insight-source-pill">국민연금공단 12개월 통계 · 통계청 2024년 생명표</span>
-          </div>
-
-          <div class="insights-grid">
-            <!-- 좌측: 초고령사회 국민연금 수급 추이 & 실제 수급자 격차 -->
-            <div class="insight-panel">
-              <div class="insight-panel-head">
-                <h3>📈 초고령사회 국민연금 수급 압력</h3>
-                <span id="nps-growth-badge" class="insight-badge">-</span>
-              </div>
-              <p id="nps-growth-summary" class="insight-desc">-</p>
-              <div class="mini-trend-wrap">
-                <svg id="nps-trend-svg" viewBox="0 0 360 115" role="img" aria-label="최근 12개월 노령연금 수급자 수 추이"></svg>
-              </div>
-              <div class="type-compare-wrap">
-                <strong class="sub-block-title">노령연금 8개 유형 탐색 <small>(클릭 시 해당 원자료 평균으로 시뮬레이션 반영)</small></strong>
-                <div id="nps-selected-story" class="nps-story-box">-</div>
-                <div id="nps-type-bars" class="type-bars-list"></div>
-              </div>
-            </div>
-
-            <!-- 우측: 통계청 생명표 장수 리스크 & 종신형 vs 확정형 비교 -->
-            <div class="insight-panel">
-              <div class="insight-panel-head">
-                <h3>⏳ 기대수명 연장과 장수 리스크</h3>
-                <span id="longevity-badge" class="insight-badge accent">-</span>
-              </div>
-              <div id="survival-milestones" class="survival-list"></div>
-              <div id="longevity-warning-box" class="longevity-warning"></div>
-              <div id="life-vs-fixed-box" class="life-compare-box"></div>
-            </div>
-          </div>
-        </section>
-
         <!-- 원자료 검증 영역 -->
         <section class="card verification-card">
           <div class="section-header">
-            <h2>5. 원자료 검증 정보</h2>
+            <h2>4. 원자료 검증 정보</h2>
             <div class="action-buttons">
               <a href="https://www.nps.or.kr" target="_blank" rel="noopener noreferrer" class="btn-secondary link-btn">국민연금공단 ↗</a>
               <a href="https://kosis.kr" target="_blank" rel="noopener noreferrer" class="btn-secondary link-btn">KOSIS 생명표 ↗</a>
@@ -790,6 +788,54 @@
           <ul id="verification-list" class="verification-list"></ul>
         </section>
       </div>
+    </section>
+  </main>
+
+  <!-- 페이지 2: 원자료 인사이트 단독 화면 -->
+  <main id="page-insights" class="container single-page-wrap hidden">
+    <section class="card demographic-insights-card" aria-label="인구구조 변화 및 원자료 인사이트">
+      <div class="section-header">
+        <h2>원자료 인사이트 · 인구구조 변화</h2>
+        <span class="insight-source-pill">국민연금공단 12개월 통계 · 통계청 2024년 생명표</span>
+      </div>
+
+      <div class="insights-grid">
+        <!-- 좌측: 초고령사회 국민연금 수급 추이 & 실제 수급자 격차 -->
+        <div class="insight-panel">
+          <div class="insight-panel-head">
+            <h3>📈 초고령사회 국민연금 수급 압력</h3>
+            <span id="nps-growth-badge" class="insight-badge">-</span>
+          </div>
+          <p id="nps-growth-summary" class="insight-desc">-</p>
+          <div class="mini-trend-wrap">
+            <svg id="nps-trend-svg" viewBox="0 0 360 115" role="img" aria-label="최근 12개월 노령연금 수급자 수 추이"></svg>
+          </div>
+          <div class="type-compare-wrap">
+            <strong class="sub-block-title">노령연금 8개 유형 탐색 <small>(클릭 시 해당 원자료 평균으로 시뮬레이터에 반영)</small></strong>
+            <div id="nps-selected-story" class="nps-story-box">-</div>
+            <div id="nps-type-bars" class="type-bars-list"></div>
+          </div>
+        </div>
+
+        <!-- 우측: 통계청 생명표 장수 리스크 & 종신형 vs 확정형 비교 -->
+        <div class="insight-panel">
+          <div class="insight-panel-head">
+            <h3>⏳ 기대수명 연장과 장수 리스크</h3>
+            <span id="longevity-badge" class="insight-badge accent">-</span>
+          </div>
+          <div id="survival-milestones" class="survival-list"></div>
+          <div id="longevity-warning-box" class="longevity-warning"></div>
+          <div id="life-vs-fixed-box" class="life-compare-box"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 페이지 3: 우리들의 열정 (추후 내용 추가용 빈 페이지) -->
+  <main id="page-passion" class="container single-page-wrap hidden">
+    <section class="card passion-empty-card" aria-label="우리들의 열정">
+      <h2>우리들의 열정</h2>
+      <p class="passion-placeholder">추후 내용이 추가될 예정입니다.</p>
     </section>
   </main>
 
@@ -825,6 +871,7 @@
   <script>
     window.LIFE_EXPECTANCY_TABLE = {{ life_expectancy_table | tojson }};
     window.LIFE_SURVIVORS_TABLE = {{ life_survivors_table | tojson }};
+    window.INITIAL_INSIGHTS = {{ initial_insights | tojson }};
   </script>
   <script src="{{ url_for('static', filename='js/app.js') }}"></script>
 </body>
