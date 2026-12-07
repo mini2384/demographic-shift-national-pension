@@ -1510,8 +1510,10 @@ function renderVerification(v) {
   const list = document.getElementById("verification-list");
   list.innerHTML = `
     <li><strong>국민연금 원자료:</strong> ${v.nps_source} (${v.nps_period_range}, 최신월: ${v.nps_latest_period})</li>
-    <li><strong>전체 노령연금 가중평균 참고치:</strong> 월 ${formatWon(v.nps_overall_avg)}</li>
     <li><strong>기대여명 원자료:</strong> ${v.life_source} — ${v.life_age_gender} 기준 기대여명 <strong>${v.life_expectancy_years}년</strong></li>
+    <li><strong>국민연금 계산식:</strong> <code>1.29 × (A + B) × 가입기간 지급률 ÷ 12</code> <small>(조기 연 -6% · 연기 연 +7.2% 반영)</small></li>
+    <li><strong>퇴직연금(IRP) 계산식:</strong> <code>(적립금 × 연 수익률 월복리) → 수령기간(연 2.5% 운용) 균등 인출 × 94.5%</code> <small>(연금소득세 5.5% 차감)</small></li>
+    <li><strong>개인연금 계산식:</strong> <code>(원금 + 월 적립액 × n개월, 연 예상 수익률 월복리) → 수령기간(연 2.5% 운용) 균등 인출 × 94.5%</code> <small>(연금소득세 5.5% 차감)</small></li>
   `;
 }
 
