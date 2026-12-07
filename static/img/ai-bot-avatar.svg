@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="AI 로봇 프로필">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1a4b8c" />
+      <stop offset="100%" stop-color="#0f9d7a" />
+    </linearGradient>
+    <linearGradient id="faceGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="100%" stop-color="#e2e8f0" />
+    </linearGradient>
+  </defs>
+  <circle cx="60" cy="60" r="60" fill="url(#bgGrad)" />
+  <circle cx="60" cy="20" r="5" fill="#67e8f9" />
+  <rect x="57.5" y="24" width="5" height="9" rx="2.5" fill="#cbd5e1" />
+  <rect x="26" y="48" width="10" height="22" rx="5" fill="#93c5fd" />
+  <rect x="84" y="48" width="10" height="22" rx="5" fill="#93c5fd" />
+  <rect x="31" y="32" width="58" height="52" rx="18" fill="url(#faceGrad)" />
+  <rect x="39" y="43" width="42" height="26" rx="11" fill="#0f172a" />
+  <circle cx="50" cy="56" r="4.8" fill="#38bdf8" />
+  <circle cx="70" cy="56" r="4.8" fill="#38bdf8" />
+  <circle cx="51.5" cy="54.5" r="1.6" fill="#ffffff" />
+  <circle cx="71.5" cy="54.5" r="1.6" fill="#ffffff" />
+  <path d="M51 75 Q60 81 69 75" fill="none" stroke="#1a4b8c" stroke-width="3.2" stroke-linecap="round" />
+</svg>

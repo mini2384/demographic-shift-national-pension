@@ -945,6 +945,62 @@
     </div>
   </div>
 
+  <!-- 하단 고정 AI 질문 바 & 카카오톡 스타일 챗봇 창 -->
+  <div id="chatbot-dock" class="chatbot-dock" aria-label="AI 연금 질문 챗봇">
+    <div
+      id="chatbot-bar"
+      class="chatbot-bar"
+      role="button"
+      tabindex="0"
+      aria-expanded="false"
+      aria-controls="chatbot-panel"
+      aria-label="AI 질문창 열기 (클릭 또는 위로 드래그)"
+    >
+      <span class="chatbot-bar-pill" aria-hidden="true"></span>
+      <span class="chatbot-bar-hint">
+        <img src="{{ url_for('static', filename='img/ai-bot-avatar.svg') }}" alt="" class="chatbot-hint-avatar" />
+        <span>AI 질문창 · 클릭하거나 위로 드래그</span>
+      </span>
+    </div>
+
+    <section id="chatbot-panel" class="chatbot-panel" aria-label="AI 연금 챗봇 대화창" aria-hidden="true">
+      <div id="chatbot-panel-handle" class="chatbot-panel-head">
+        <div class="chatbot-profile">
+          <img src="{{ url_for('static', filename='img/ai-bot-avatar.svg') }}" alt="AI 로봇" class="chatbot-head-avatar" />
+          <div>
+            <strong>연금 도우미 AI</strong>
+            <small>원자료·법정산식 기반 실시간 답변</small>
+          </div>
+        </div>
+        <div class="chatbot-head-actions">
+          <button type="button" id="chatbot-clear-btn" class="chatbot-clear-btn" title="대화 내용 지우기">초기화</button>
+          <button type="button" id="chatbot-close-btn" class="chatbot-close-btn" aria-label="챗봇 접기" title="아래로 접기">⌄</button>
+        </div>
+      </div>
+
+      <div class="chatbot-quick-chips" aria-label="빠른 질문">
+        <button type="button" class="chatbot-chip" data-q="내 현재 연금 결과 요약해줘">내 연금 결과 요약</button>
+        <button type="button" class="chatbot-chip" data-q="1.29 계수와 국민연금 계산식이 뭐야?">1.29 계수란?</button>
+        <button type="button" class="chatbot-chip" data-q="노령연금 8종 차이가 뭐야?">노령연금 8종 차이</button>
+        <button type="button" class="chatbot-chip" data-q="65세 기대여명과 90세 생존확률 알려줘">65세 기대여명</button>
+      </div>
+
+      <div id="chatbot-messages" class="chatbot-messages" role="log" aria-live="polite"></div>
+
+      <form id="chatbot-form" class="chatbot-input-bar">
+        <input
+          type="text"
+          id="chatbot-input"
+          class="chatbot-input"
+          placeholder="국민연금, 생명표, 내 결과에 대해 무엇이든 물어보세요..."
+          autocomplete="off"
+          required
+        />
+        <button type="submit" id="chatbot-send-btn" class="chatbot-send-btn">전송</button>
+      </form>
+    </section>
+  </div>
+
   <script>
     window.LIFE_EXPECTANCY_TABLE = {{ life_expectancy_table | tojson }};
     window.LIFE_SURVIVORS_TABLE = {{ life_survivors_table | tojson }};

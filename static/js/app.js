@@ -2667,3 +2667,212 @@ downloadBtn.addEventListener("click", () => {
     renderDemographicInsights({ demographic_insights: window.INITIAL_INSIGHTS });
   }
 })();
+
+// ---------------------------------------------------------------------------
+// 하단 고정 AI 질문 바 & 카카오톡 스타일 챗봇 (드래그·대화 저장·원자료 연동)
+// ---------------------------------------------------------------------------
+(function initChatbotDock() {
+  const STORAGE_KEY = "ypp_chatbot_history_v1";
+  const dock = document.getElementById("chatbot-dock");
+  const bar = document.getElementById("chatbot-bar");
+  const panel = document.getElementById("chatbot-panel");
+  const closeBtn = document.getElementById("chatbot-close-btn");
+  const clearBtn = document.getElementById("chatbot-clear-btn");
+  const msgList = document.getElementById("chatbot-messages");
+  const formEl = document.getElementById("chatbot-form");
+  const inputEl = document.getElementById("chatbot-input");
+  const sendBtn = document.getElementById("chatbot-send-btn");
+  if (!dock || !bar || !panel || !msgList || !formEl || !inputEl) return;
+
+  const DEFAULT_WELCOME =
+    "안녕하세요! 국민연금공단(2025.07~2026.06) 원자료와 통계청 2024년 생명표, 그리고 현재 입력하신 조건을 바탕으로 궁금한 점을 알려드릴게요.";
+
+  const loadHistory = () => {
+    try {
+      const arr = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+      return Array.isArray(arr) && arr.length > 0 ? arr : [{ role: "bot", text: DEFAULT_WELCOME }];
+    } catch {
+      return [{ role: "bot", text: DEFAULT_WELCOME }];
+    }
+  };
+
+  const saveHistory = (items) => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(items.slice(-30)));
+  };
+
+  let history = loadHistory();
+
+  const formatBubbleText = (raw) => {
+    return escapeHtml(raw)
+      .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+      .replace(/`([^`]+)`/g, "<code>$1</code>")
+      .replace(/\n/g, "<br>");
+  };
+
+  const renderMessages = () => {
+    msgList.innerHTML = history
+      .map((item) => {
+        if (item.role === "user") {
+          return `
+            <div class="chat-msg-row is-user">
+              <div class="chat-bubble">${formatBubbleText(item.text)}</div>
+            </div>
+          `;
+        }
+        return `
+          <div class="chat-msg-row is-bot">
+            <img src="/static/img/ai-bot-avatar.svg" alt="AI 로봇" class="chat-bot-avatar" />
+            <div class="chat-bot-col">
+              <span class="chat-bot-name">연금 도우미 AI</span>
+              <div class="chat-bubble">${formatBubbleText(item.text)}</div>
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+    msgList.scrollTop = msgList.scrollHeight;
+  };
+
+  const setOpen = (open) => {
+    dock.classList.toggle("is-open", open);
+    bar.setAttribute("aria-expanded", open ? "true" : "false");
+    panel.setAttribute("aria-hidden", open ? "false" : "true");
+    if (open) {
+      renderMessages();
+      setTimeout(() => inputEl.focus(), 180);
+    }
+  };
+
+  // 클릭 또는 위로 드래그해서 챗봇 열기
+  let dragStartY = null;
+  let draggedOpen = false;
+
+  bar.addEventListener("pointerdown", (e) => {
+    dragStartY = e.clientY;
+    draggedOpen = false;
+    bar.setPointerCapture?.(e.pointerId);
+  });
+
+  bar.addEventListener("pointermove", (e) => {
+    if (dragStartY === null) return;
+    if (e.clientY - dragStartY < -18) {
+      draggedOpen = true;
+      dragStartY = null;
+      setOpen(true);
+    }
+  });
+
+  bar.addEventListener("pointerup", () => {
+    dragStartY = null;
+  });
+
+  bar.addEventListener("click", () => {
+    if (!draggedOpen) setOpen(true);
+    draggedOpen = false;
+  });
+
+  bar.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      setOpen(true);
+    }
+  });
+
+  closeBtn?.addEventListener("click", () => setOpen(false));
+
+  // 바깥 화면 클릭 시 부드럽게 아래로 내려가 바 형태로 숨김
+  document.addEventListener("click", (e) => {
+    if (dock.classList.contains("is-open") && !e.target.closest("#chatbot-dock")) {
+      setOpen(false);
+    }
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && dock.classList.contains("is-open")) {
+      setOpen(false);
+    }
+  });
+
+  clearBtn?.addEventListener("click", () => {
+    history = [{ role: "bot", text: DEFAULT_WELCOME }];
+    saveHistory(history);
+    renderMessages();
+  });
+
+  const buildContext = () => {
+    const npsF = getNpsFormulaParams();
+    let irpM = 0;
+    let privM = 0;
+    let totalM = 0;
+    if (latestResult) {
+      const sc = calcClientScenario(getPrivateMonthlyAdd());
+      irpM = sc.irp_only_real || 0;
+      privM = sc.priv_only_real || 0;
+      totalM = (npsF.retireAge < npsF.npsStartAge ? 0 : npsF.npsMonthly) + irpM + privM;
+    }
+    return {
+      current_age: parseNumberInput(document.getElementById("current_age")?.value) || 28,
+      retirement_age: npsF.retireAge,
+      gender: document.getElementById("gender")?.value || "전체",
+      target_monthly_living: parseNumberInput(document.getElementById("target_monthly_living")?.value) || 2500000,
+      nps_calc_mode: npsCalcMode,
+      pension_type: npsF.selectedType,
+      nps_monthly: npsF.npsMonthly,
+      irp_monthly: irpM,
+      priv_monthly: privM,
+      total_monthly: totalM,
+    };
+  };
+
+  const sendQuestion = async (text) => {
+    const q = text.trim();
+    if (!q) return;
+
+    history.push({ role: "user", text: q });
+    saveHistory(history);
+    renderMessages();
+
+    inputEl.value = "";
+    sendBtn.disabled = true;
+
+    history.push({ role: "bot", text: "원자료와 계산식을 확인하고 있어요..." });
+    renderMessages();
+
+    try {
+      const resp = await fetch("/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          message: q,
+          history: history.slice(-8, -1),
+          context: buildContext(),
+        }),
+      });
+      const data = await resp.json();
+      history.pop();
+      history.push({
+        role: "bot",
+        text: resp.ok && data.ok ? data.reply : (data.error || "답변을 불러오지 못했습니다."),
+      });
+    } catch {
+      history.pop();
+      history.push({ role: "bot", text: "서버와 연결하지 못했습니다. 잠시 후 다시 시도해 주세요." });
+    } finally {
+      sendBtn.disabled = false;
+      saveHistory(history);
+      renderMessages();
+      inputEl.focus();
+    }
+  };
+
+  formEl.addEventListener("submit", (e) => {
+    e.preventDefault();
+    sendQuestion(inputEl.value);
+  });
+
+  document.querySelectorAll(".chatbot-chip").forEach((chip) => {
+    chip.addEventListener("click", () => sendQuestion(chip.dataset.q || chip.textContent));
+  });
+
+  renderMessages();
+})();

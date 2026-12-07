@@ -847,6 +847,189 @@ def analyze():
         return jsonify({"ok": False, "error": "시뮬레이션 계산 중 오류가 발생했습니다. 입력값을 다시 확인해 주세요."}), 500
 
 
+def build_app_knowledge_context(user_ctx: dict) -> str:
+    """우리 앱의 원자료(CSV), 법정 산식, 사용자 현재 입력·결과를 요약한 컨텍스트."""
+    nps_lines = "\n".join(
+        f"  - {k}: 수급자 {v['recipients']:,}명({v.get('share_pct', 0)}%), 1년 증감 {v.get('growth_pct', 0):+.1f}%, 월평균 {v['avg_monthly']:,}원 ({v['description']})"
+        for k, v in NPS_DATA["records"].items()
+        if k != "전체 평균"
+    )
+    life_lines = []
+    for age in (55, 60, 65, 70):
+        all_le = round(LIFE_DATA["life_expectancy"]["전체"].get(age, 0), 1)
+        m_le = round(LIFE_DATA["life_expectancy"]["남자"].get(age, 0), 1)
+        f_le = round(LIFE_DATA["life_expectancy"]["여자"].get(age, 0), 1)
+        life_lines.append(f"  - 만 {age}세: 전체 {all_le}년(약 {round(age + all_le, 1)}세), 남자 {m_le}년, 여자 {f_le}년")
+
+    cur_ctx = ""
+    if isinstance(user_ctx, dict) and user_ctx:
+        cur_ctx = (
+            f"\n[현재 사용자 화면 입력·결과]\n"
+            f"- 현재 나이: 만 {user_ctx.get('current_age', 28)}세 / 은퇴 희망: 만 {user_ctx.get('retirement_age', 65)}세 / 성별 기준: {user_ctx.get('gender', '전체')}\n"
+            f"- 희망 노후 월 생활비: {int(user_ctx.get('target_monthly_living', 2500000)):,}원\n"
+            f"- 국민연금 계산 모드: {user_ctx.get('nps_calc_mode', 'formula')} ({user_ctx.get('pension_type', '완전노령연금')}) / 예상 국민연금: {int(user_ctx.get('nps_monthly', 0)):,}원\n"
+            f"- 퇴직연금(IRP) 월 수령: {int(user_ctx.get('irp_monthly', 0)):,}원 / 개인연금 월 수령: {int(user_ctx.get('priv_monthly', 0)):,}원\n"
+            f"- 합산 월 수령액(은퇴 직후): {int(user_ctx.get('total_monthly', 0)):,}원"
+        )
+
+    return f"""[우리 앱 원자료 & 법정 산식 요약]
+1. 국민연금공단 노령종류별 지급현황 ({NPS_DATA['period_range']}, 최신월 {NPS_DATA['latest_period']}):
+  - 전체 수급자: {NPS_DATA['total_recipients']:,}명 (1년 +{NPS_DATA['recipient_growth_pct']}%), 월 총 지급액: {NPS_DATA['total_amount']:,}원, 전체 평균: {NPS_DATA['overall_avg_monthly']:,}원
+{nps_lines}
+
+2. 통계청 생명표 (2024년 기준):
+{chr(10).join(life_lines)}
+
+3. 계산 공식:
+  - 국민연금(2026년 개정): 1.29 × (A {NPS_A_VALUE_2026:,}원 + B) × 가입기간 지급률 ÷ 12 (소득대체율 43%, B값 39만~637만 원, 조기 -6%/년, 연기 +7.2%/년)
+  - 퇴직연금(IRP)·개인연금: 적립기 월복리 → 인출기 보수적 공시이율 연 2.5%(물가반영 실질이율) 균등 인출 × 94.5%(연금소득세 5.5% 차감)
+  - 세액공제: 연금저축(600만)+IRP 합산 연 900만 원 한도, 총급여 5,500만 원 이하 16.5% / 초과 13.2%
+{cur_ctx}"""
+
+
+def answer_from_app_data(question: str, user_ctx: dict) -> str:
+    """API 키가 없거나 호출 실패 시 앱 원자료·수식을 활용해 답변 생성."""
+    q = (question or "").strip()
+    ql = q.lower()
+
+    # 1) 특정 노령연금 유형 질문
+    for t_name, desc in PENSION_TYPE_DESCRIPTIONS.items():
+        if t_name != "전체 평균" and t_name.replace("노령연금", "") in q and ("유형" in q or "연금" in q or "뭐" in q or "차이" in q or t_name in q):
+            rec = NPS_DATA["records"].get(t_name)
+            if rec:
+                return (
+                    f"**{t_name}**은(는) {desc}\n\n"
+                    f"📊 **원자료({NPS_DATA['latest_period']}) 현황**\n"
+                    f"- 수급자 수: **{rec['recipients']:,}명** (전체의 {rec['share_pct']}%, 1년 증감 {rec['growth_pct']:+.1f}%)\n"
+                    f"- 1인당 월평균 수령액: **{rec['avg_monthly']:,}원**"
+                )
+
+    # 2) 계수 1.29 / 1.2 / 국민연금 계산식 질문
+    if "1.29" in q or "1.2" in q or "계수" in q or "산식" in q or "공식" in q or "a값" in ql or "b값" in ql:
+        return (
+            f"우리 앱의 국민연금 계산식은 **2026년 개정 국민연금법 제51조**를 따릅니다.\n\n"
+            f"- **공식**: `1.29 × (A + B) × 가입기간 지급률 ÷ 12`\n"
+            f"- **계수 1.29**: 2026년부터 소득대체율이 40%→**43%**로 상향되면서 기존 `1.2`에서 변경된 법정 계수입니다.\n"
+            f"- **A값**: 전체 가입자 평균소득월액 **{NPS_A_VALUE_2026:,}원** / **B값**: 본인 세전 평균 소득월액(39만~637만 원 상하한 적용)\n"
+            f"- **수령 방식**: 조기수령 시 연 **-6%**, 연기수령 시 연 **+7.2%**가 적용됩니다."
+        )
+
+    # 3) 현재 내 결과 / 부족분 / 얼마 필요 질문
+    if any(k in q for k in ("내 결과", "내 연금", "부족", "얼마", "현재", "시뮬레이션", "충족")):
+        target = int(user_ctx.get("target_monthly_living") or 2_500_000)
+        nps_m = int(user_ctx.get("nps_monthly") or 0)
+        irp_m = int(user_ctx.get("irp_monthly") or 0)
+        priv_m = int(user_ctx.get("priv_monthly") or 0)
+        total_m = nps_m + irp_m + priv_m
+        if total_m > 0:
+            gap = max(0, target - total_m)
+            pct = round((total_m / target) * 100, 1) if target > 0 else 0
+            status = f"매월 **{gap:,}원**이 부족합니다." if gap > 0 else f"목표 생활비보다 매월 **{total_m - target:,}원** 여유가 있습니다!"
+            return (
+                f"현재 화면에 설정된 조건 기준 요약입니다.\n\n"
+                f"- **국민연금(세전)**: 월 **{nps_m:,}원**\n"
+                f"- **퇴직연금(세후)**: 월 **{irp_m:,}원** · **개인연금(세후)**: 월 **{priv_m:,}원**\n"
+                f"- **은퇴 직후 합계**: 월 **{total_m:,}원** (희망 생활비 {target:,}원 대비 **{pct}%**)\n\n"
+                f"👉 {status}"
+            )
+        return (
+            f"아직 시뮬레이션을 실행하지 않으셨거나 계산 전입니다.\n"
+            f"왼쪽 **1. 나의 노후 조건 입력**에서 나이·생활비({target:,}원)를 확인한 뒤 **`원자료 기반 시뮬레이션 실행`** 버튼을 누르시면 국민·퇴직·개인연금 예상액과 부족분을 바로 분석해 드려요!"
+        )
+
+    # 4) 생명표 / 기대여명 / 생존확률 질문
+    if any(k in q for k in ("생명표", "기대여명", "수명", "생존", "종신")):
+        retire_age = int(user_ctx.get("retirement_age") or 65)
+        gender = str(user_ctx.get("gender") or "전체")
+        if gender not in LIFE_DATA["life_expectancy"]:
+            gender = "전체"
+        le = round(LIFE_DATA["life_expectancy"][gender].get(retire_age, 21.71), 1)
+        sv = LIFE_DATA["survivors"][gender]
+        l_ret = sv.get(retire_age, 91814.0)
+        p90 = round((sv.get(90, 0) / l_ret) * 100, 1) if l_ret > 0 else 0
+        return (
+            f"**통계청 2024년 생명표** 기준입니다.\n\n"
+            f"- **만 {retire_age}세 ({gender})** 남은 기대여명: **{le}년** (예상 수명 약 **{round(retire_age + le, 1)}세**)\n"
+            f"- 만 {retire_age}세 은퇴자가 **만 90세**까지 생존할 확률: **{p90}%**\n\n"
+            f"💡 퇴직·개인연금 탭의 `생명표 기대여명 연동`을 켜두시면 이 기대여명에 맞춰 수령기간이 자동 설정됩니다."
+        )
+
+    # 5) 세금 / 세액공제 / 퇴직연금 / 개인연금 질문
+    if any(k in q for k in ("세금", "세액공제", "연말정산", "퇴직", "irp", "개인연금", "소득세")) or "tax" in ql:
+        return (
+            f"**세제 및 사적연금(퇴직·개인연금) 적용 기준**입니다.\n\n"
+            f"- **세액공제 한도**: 연금저축(최대 600만) + IRP 합산 **연 900만 원(월 75만 원)**\n"
+            f"- **환급률**: 총급여 5,500만 원 이하 **16.5%** (최대 연 148.5만 원) / 초과 **13.2%** (최대 연 118.8만 원)\n"
+            f"- **인출 시 세금**: 연금소득세 **5.5%**를 차감(`× 94.5%`)해 세후 실수령액으로 계산하며, 인출기 운용이율은 보수적 공시이율 **연 2.5%**를 적용합니다."
+        )
+
+    # 6) 8개 노령연금 유형 전체 요약 / 인구구조 / 원자료 출처
+    if any(k in q for k in ("8개", "8종", "종류", "유형", "원자료", "인구", "고령", "출처")):
+        full_rec = NPS_DATA["records"]["완전노령연금"]
+        red_rec = NPS_DATA["records"]["감액노령연금"]
+        early_rec = NPS_DATA["records"]["조기노령연금"]
+        return (
+            f"우리 앱은 **국민연금공단({NPS_DATA['period_range']})**과 **통계청 2024년 생명표** 원자료를 사용합니다.\n\n"
+            f"- **전체 노령연금 수급자**: **{NPS_DATA['total_recipients']:,}명** (1년 새 +{NPS_DATA['recipient_growth_pct']}% 증가)\n"
+            f"- **완전노령연금(20년+)**: 월평균 **{full_rec['avg_monthly']:,}원** ({full_rec['share_pct']}%)\n"
+            f"- **감액노령연금(10~19년)**: 월평균 **{red_rec['avg_monthly']:,}원** ({red_rec['share_pct']}%)\n"
+            f"- **조기노령연금**: 월평균 **{early_rec['avg_monthly']:,}원** ({early_rec['share_pct']}%)\n\n"
+            f"우측 상단 `☰ 메뉴 → 02 원자료 인사이트`에서 전체 8종과 12개월 추이를 자세히 보실 수 있어요!"
+        )
+
+    # 7) 기본 안내 응답
+    return (
+        f"안녕하세요! 저는 **{NPS_DATA['latest_period']} 국민연금 원자료**와 **통계청 2024년 생명표**를 학습한 연금 도우미 AI예요.\n\n"
+        f"이런 질문들을 해보세요:\n"
+        f"- **내 현재 연금 결과·부족분** 요약해줘\n"
+        f"- **계수 1.29**와 국민연금 계산식이 뭐야?\n"
+        f"- **완전·감액·조기노령연금** 실제 평균과 차이가 뭐야?\n"
+        f"- **65세 기대여명**과 90세 생존확률 알려줘\n"
+        f"- **세액공제 900만 원**과 연금소득세 5.5% 설명해줘"
+    )
+
+
+@app.route("/chat", methods=["POST"])
+def chat():
+    payload = request.get_json(silent=True) or {}
+    message = str(payload.get("message", "")).strip()
+    history = payload.get("history") or []
+    user_ctx = payload.get("context") or {}
+
+    if not message:
+        return jsonify({"ok": False, "error": "질문 내용을 입력해 주세요."}), 400
+
+    api_key = os.getenv("GEMINI_API_KEY", "").strip()
+    model_name = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip() or "gemini-2.5-flash"
+
+    if api_key and api_key != "your_gemini_api_key_here":
+        try:
+            ctx_text = build_app_knowledge_context(user_ctx)
+            hist_lines = "\n".join(
+                f"{'사용자' if h.get('role') == 'user' else 'AI'}: {str(h.get('text', ''))[:300]}"
+                for h in history[-6:]
+                if isinstance(h, dict)
+            )
+            prompt = (
+                f"당신은 '청년 노후 연금 비교 시뮬레이터' 사이트 내 카카오톡 스타일 AI 챗봇입니다.\n"
+                f"반드시 아래 제공된 우리 앱의 실제 원자료(CSV) 수치와 법정 산식, 사용자 현재 입력값만을 근거로 친절하고 간결하게(3~6줄, 핵심 숫자 강조) 한국어로 답하세요.\n"
+                f"모르는 외부 수치를 지어내지 마세요.\n\n"
+                f"{ctx_text}\n\n"
+                f"[최근 대화]\n{hist_lines}\n\n"
+                f"사용자 질문: {message}"
+            )
+            client = genai.Client(api_key=api_key)
+            resp = client.models.generate_content(model=model_name, contents=prompt)
+            reply_text = (resp.text or "").strip()
+            if reply_text:
+                return jsonify({"ok": True, "reply": reply_text, "source": "gemini"}), 200
+        except Exception as exc:
+            logger.warning("Gemini /chat 호출 실패, 원자료 내장 응답으로 대체: %s", exc)
+
+    reply_text = answer_from_app_data(message, user_ctx)
+    return jsonify({"ok": True, "reply": reply_text, "source": "app_data"}), 200
+
+
 if __name__ == "__main__":
     port = int(os.getenv("PORT", "5000"))
     debug = os.getenv("FLASK_DEBUG", "true").lower() == "true"
