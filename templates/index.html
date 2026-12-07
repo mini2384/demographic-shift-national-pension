@@ -643,48 +643,10 @@
           </p>
         </section>
 
-        <!-- 3. 인구구조 변화 & 원자료 인사이트 -->
-        <section class="card demographic-insights-card" aria-label="인구구조 변화 및 원자료 인사이트">
-          <div class="section-header">
-            <h2>3. 인구구조 변화 &amp; 원자료 인사이트</h2>
-            <span class="insight-source-pill">국민연금공단 12개월 통계 · 통계청 2024년 생명표</span>
-          </div>
-
-          <div class="insights-grid">
-            <!-- 좌측: 초고령사회 국민연금 수급 추이 & 실제 수급자 격차 -->
-            <div class="insight-panel">
-              <div class="insight-panel-head">
-                <h3>📈 초고령사회 국민연금 수급 압력</h3>
-                <span id="nps-growth-badge" class="insight-badge">-</span>
-              </div>
-              <p id="nps-growth-summary" class="insight-desc">-</p>
-              <div class="mini-trend-wrap">
-                <svg id="nps-trend-svg" viewBox="0 0 360 115" role="img" aria-label="최근 12개월 노령연금 수급자 수 추이"></svg>
-              </div>
-              <div class="type-compare-wrap">
-                <strong class="sub-block-title">노령연금 8개 유형 탐색 <small>(클릭 시 해당 원자료 평균으로 시뮬레이션 반영)</small></strong>
-                <div id="nps-selected-story" class="nps-story-box">-</div>
-                <div id="nps-type-bars" class="type-bars-list"></div>
-              </div>
-            </div>
-
-            <!-- 우측: 통계청 생명표 장수 리스크 & 종신형 vs 확정형 비교 -->
-            <div class="insight-panel">
-              <div class="insight-panel-head">
-                <h3>⏳ 기대수명 연장과 장수 리스크</h3>
-                <span id="longevity-badge" class="insight-badge accent">-</span>
-              </div>
-              <div id="survival-milestones" class="survival-list"></div>
-              <div id="longevity-warning-box" class="longevity-warning"></div>
-              <div id="life-vs-fixed-box" class="life-compare-box"></div>
-            </div>
-          </div>
-        </section>
-
-        <!-- 4. 부족분 맞춤 개인연금 선택 가이드 (간단명료·고시인성) -->
+        <!-- 3. 부족분 맞춤 개인연금 선택 가이드 (간단명료·고시인성) -->
         <section class="card guide-card-section">
           <div class="section-header">
-            <h2>4. 부족분 해결을 위한 개인연금 선택 가이드</h2>
+            <h2>3. 부족분 해결을 위한 개인연금 선택 가이드</h2>
             <div class="action-buttons">
               <button type="button" id="copy-btn" class="btn-secondary">결과 복사</button>
               <button type="button" id="download-btn" class="btn-secondary">Markdown 다운로드</button>
@@ -781,6 +743,44 @@
                 <a href="https://pub.insure.or.kr" target="_blank" rel="noopener noreferrer" class="ptype-link-btn">🔍 종신연금 공시실 보기 (생보협회) ↗</a>
               </div>
             </article>
+          </div>
+        </section>
+
+        <!-- 4. 인구구조 변화 & 원자료 인사이트 -->
+        <section class="card demographic-insights-card" aria-label="인구구조 변화 및 원자료 인사이트">
+          <div class="section-header">
+            <h2>4. 인구구조 변화 &amp; 원자료 인사이트</h2>
+            <span class="insight-source-pill">국민연금공단 12개월 통계 · 통계청 2024년 생명표</span>
+          </div>
+
+          <div class="insights-grid">
+            <!-- 좌측: 초고령사회 국민연금 수급 추이 & 실제 수급자 격차 -->
+            <div class="insight-panel">
+              <div class="insight-panel-head">
+                <h3>📈 초고령사회 국민연금 수급 압력</h3>
+                <span id="nps-growth-badge" class="insight-badge">-</span>
+              </div>
+              <p id="nps-growth-summary" class="insight-desc">-</p>
+              <div class="mini-trend-wrap">
+                <svg id="nps-trend-svg" viewBox="0 0 360 115" role="img" aria-label="최근 12개월 노령연금 수급자 수 추이"></svg>
+              </div>
+              <div class="type-compare-wrap">
+                <strong class="sub-block-title">노령연금 8개 유형 탐색 <small>(클릭 시 해당 원자료 평균으로 시뮬레이션 반영)</small></strong>
+                <div id="nps-selected-story" class="nps-story-box">-</div>
+                <div id="nps-type-bars" class="type-bars-list"></div>
+              </div>
+            </div>
+
+            <!-- 우측: 통계청 생명표 장수 리스크 & 종신형 vs 확정형 비교 -->
+            <div class="insight-panel">
+              <div class="insight-panel-head">
+                <h3>⏳ 기대수명 연장과 장수 리스크</h3>
+                <span id="longevity-badge" class="insight-badge accent">-</span>
+              </div>
+              <div id="survival-milestones" class="survival-list"></div>
+              <div id="longevity-warning-box" class="longevity-warning"></div>
+              <div id="life-vs-fixed-box" class="life-compare-box"></div>
+            </div>
           </div>
         </section>
 
