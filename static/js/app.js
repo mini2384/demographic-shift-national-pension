@@ -1731,35 +1731,6 @@ function renderDemographicInsights(res) {
           ? `⚠️ <strong>장수 리스크 알림:</strong> 현재 개인연금 수령 종료(${endAge}세) 이후에도 ${lon.gender} 은퇴자의 <strong>${pct}%</strong>가 생존합니다. 기대수명(${lon.expected_death_age}세)까지 노후 공백을 점검해 보세요.`
           : `✅ <strong>장수 대비 양호:</strong> 설정한 개인연금 수령 종료(${endAge}세)가 통계청 기대수명(${lon.expected_death_age}세) 이상으로 설계되어 있습니다.`;
     }
-
-    const cmpEl = document.getElementById("life-vs-fixed-box");
-    if (cmpEl) {
-      const fixedReal = Number(lon.fixed_monthly_real || 0);
-      const lifeReal = Number(lon.life_monthly_real || 0);
-      const diff = Math.abs(fixedReal - lifeReal);
-      let explainHtml = "";
-      if (fixedReal === 0 && lifeReal === 0) {
-        explainHtml = "개인연금 적립금이나 월 추가 납입액을 입력하면, 정해진 기간만 받는 <strong>확정기간형</strong>과 평생 받는 <strong>종신형</strong>의 월 수령액을 바로 비교해 드립니다.";
-      } else if (fixedReal >= lifeReal) {
-        explainHtml = `💡 같은 적립금(오늘 가치 기준)을 <strong>${lon.payout_years}년만 나눠 쓰면</strong> 매달 <strong>${formatManWon(diff)}</strong> 더 받지만 ${lon.private_end_age}세 이후엔 끊깁니다. 반면 <strong>종신형</strong>은 기대수명(${lon.expected_death_age}세) 이후까지 평생 나눠 받는 대신 월 수령액이 조금 줄어듭니다.`;
-      } else {
-        explainHtml = `💡 설정한 분할 기간(${lon.payout_years}년)이 ${lon.gender} 기대여명(${lon.life_expectancy_years}년)보다 길어, 통계청 생존확률을 반영한 <strong>종신형</strong>이 확정기간형보다 월 <strong>${formatManWon(diff)}</strong> 더 유리하게 계산됩니다.`;
-      }
-
-      cmpEl.innerHTML = `
-        <div class="life-cmp-item">
-          <span>확정기간형 (${lon.payout_years}년 분할 · 세후)</span>
-          <strong>월 ${formatManWon(fixedReal)}</strong>
-          <small class="life-cmp-sub">${lon.private_end_age}세까지 정액 수령 (종료 후 0원)</small>
-        </div>
-        <div class="life-cmp-item is-life">
-          <span>생명표 생존확률 종신형 (세후)</span>
-          <strong>월 ${formatManWon(lifeReal)}</strong>
-          <small class="life-cmp-sub">평균 ${lon.expected_death_age}세·최대 100세까지 평생 수령</small>
-        </div>
-        <div class="life-compare-explain">${explainHtml}</div>
-      `;
-    }
   }
 
   // 상단 KPI 4종 & 하단 확장 인사이트(지급총액 비중, 1인당 평균 추이, 생명표 비교표, 출처)
