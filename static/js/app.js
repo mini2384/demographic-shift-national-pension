@@ -2115,23 +2115,22 @@ downloadBtn.addEventListener("click", () => {
 // ---------------------------------------------------------------------------
 (function initIntroSplash() {
   const splash = document.getElementById("intro-splash");
+  const startBtn = document.getElementById("intro-start-btn");
   if (!splash) {
     document.body.classList.remove("intro-active");
     return;
   }
 
   let leaving = false;
-  let autoTimer = null;
 
   const dismissIntro = () => {
     if (leaving) return;
     leaving = true;
-    if (autoTimer) clearTimeout(autoTimer);
     splash.classList.add("is-leaving");
     document.body.classList.remove("intro-active");
     setTimeout(() => {
       splash.remove();
-    }, 900);
+    }, 850);
   };
 
   requestAnimationFrame(() => {
@@ -2140,8 +2139,7 @@ downloadBtn.addEventListener("click", () => {
     });
   });
 
-  autoTimer = setTimeout(dismissIntro, 3400);
-  splash.addEventListener("click", dismissIntro);
+  startBtn?.addEventListener("click", dismissIntro);
 })();
 
 // ---------------------------------------------------------------------------
