@@ -6,7 +6,134 @@
   <title>청년 노후 연금 비교 시뮬레이터</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
 </head>
-<body class="intro-active">
+<body class="auth-locked intro-active">
+  <!-- 화려한 VIP 보안 잠금 화면 (비밀번호: 2424) -->
+  <div id="auth-gate" class="auth-gate" role="dialog" aria-modal="true" aria-label="접속 비밀번호 입력">
+    <canvas id="auth-fx-canvas" class="auth-fx-canvas" aria-hidden="true"></canvas>
+    <div class="auth-bg-aurora" aria-hidden="true"></div>
+    <div class="auth-bg-grid" aria-hidden="true"></div>
+    <div id="auth-shockwave" class="auth-shockwave" aria-hidden="true"></div>
+    <div id="auth-shockwave-2" class="auth-shockwave auth-shockwave-2" aria-hidden="true"></div>
+
+    <div id="auth-vault-card" class="auth-vault-card">
+      <div class="auth-card-beam" aria-hidden="true"></div>
+      <div class="auth-card-sheen" aria-hidden="true"></div>
+
+      <div class="auth-top-badge">
+        <span class="auth-live-dot" aria-hidden="true"></span>
+        <span>PRIVATE SECURITY VAULT · VVIP ACCESS</span>
+      </div>
+
+      <div class="auth-lock-stage" aria-hidden="true">
+        <div class="auth-ring auth-ring-outer"></div>
+        <div class="auth-ring auth-ring-inner"></div>
+        <div class="auth-lock-glow"></div>
+
+        <svg id="auth-lock-svg" class="auth-lock-svg" viewBox="0 0 160 160" width="148" height="148">
+          <defs>
+            <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#fff3b0" />
+              <stop offset="30%" stop-color="#ffd166" />
+              <stop offset="65%" stop-color="#f59e0b" />
+              <stop offset="100%" stop-color="#b45309" />
+            </linearGradient>
+            <linearGradient id="shackleGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#e2e8f0" />
+              <stop offset="40%" stop-color="#ffffff" />
+              <stop offset="70%" stop-color="#fde68a" />
+              <stop offset="100%" stop-color="#94a3b8" />
+            </linearGradient>
+            <linearGradient id="coreGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#38bdf8" />
+              <stop offset="100%" stop-color="#10b981" />
+            </linearGradient>
+            <filter id="lockGlow" x="-30%" y="-30%" width="160%" height="160%">
+              <feGaussianBlur stdDeviation="4" result="blur" />
+              <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+          </defs>
+
+          <!-- 자물쇠 고리 (열릴 때 위로 튀어오르며 회전) -->
+          <g id="auth-shackle" class="auth-shackle">
+            <path
+              d="M52 72 V48 C52 29 64.5 18 80 18 C95.5 18 108 29 108 48 V72"
+              fill="none"
+              stroke="url(#shackleGrad)"
+              stroke-width="13"
+              stroke-linecap="round"
+              filter="url(#lockGlow)"
+            />
+            <path
+              d="M52 72 V48 C52 29 64.5 18 80 18 C95.5 18 108 29 108 48 V72"
+              fill="none"
+              stroke="rgba(255,255,255,0.65)"
+              stroke-width="3"
+              stroke-linecap="round"
+            />
+          </g>
+
+          <!-- 자물쇠 본체 -->
+          <g class="auth-lock-body">
+            <rect x="34" y="66" width="92" height="72" rx="18" fill="url(#goldGrad)" filter="url(#lockGlow)" />
+            <rect x="38" y="70" width="84" height="64" rx="15" fill="#0f172a" fill-opacity="0.72" stroke="rgba(255,235,150,0.6)" stroke-width="1.5" />
+            <!-- 코어 장식 라인 -->
+            <path d="M44 82 H116 M44 122 H116" stroke="rgba(253,224,71,0.35)" stroke-width="1.5" />
+            <!-- 열쇠구멍 코어 -->
+            <circle cx="80" cy="96" r="11" fill="url(#coreGrad)" filter="url(#lockGlow)" />
+            <path d="M76 101 L73 116 H87 L84 101 Z" fill="url(#coreGrad)" />
+            <circle cx="80" cy="96" r="5" fill="#ffffff" fill-opacity="0.85" />
+          </g>
+        </svg>
+      </div>
+
+      <h1 class="auth-title">청년 노후 연금 비교 시뮬레이터</h1>
+      <p id="auth-subtitle" class="auth-subtitle">보안 접속 코드(4자리)를 입력해 금고를 여세요</p>
+
+      <form id="auth-form" class="auth-form" autocomplete="off">
+        <div id="auth-pin-boxes" class="auth-pin-boxes" aria-hidden="true">
+          <div class="auth-pin-slot"><span></span></div>
+          <div class="auth-pin-slot"><span></span></div>
+          <div class="auth-pin-slot"><span></span></div>
+          <div class="auth-pin-slot"><span></span></div>
+        </div>
+        <input
+          type="password"
+          id="auth-pin-input"
+          class="auth-pin-input"
+          inputmode="numeric"
+          pattern="[0-9]*"
+          maxlength="4"
+          placeholder="••••"
+          aria-label="접속 비밀번호 4자리"
+          autofocus
+        />
+
+        <div class="auth-keypad" role="group" aria-label="비밀번호 키패드">
+          <button type="button" class="auth-key" data-key="1">1</button>
+          <button type="button" class="auth-key" data-key="2">2</button>
+          <button type="button" class="auth-key" data-key="3">3</button>
+          <button type="button" class="auth-key" data-key="4">4</button>
+          <button type="button" class="auth-key" data-key="5">5</button>
+          <button type="button" class="auth-key" data-key="6">6</button>
+          <button type="button" class="auth-key" data-key="7">7</button>
+          <button type="button" class="auth-key" data-key="8">8</button>
+          <button type="button" class="auth-key" data-key="9">9</button>
+          <button type="button" class="auth-key auth-key-fn" data-key="clear">초기화</button>
+          <button type="button" class="auth-key" data-key="0">0</button>
+          <button type="button" class="auth-key auth-key-fn" data-key="back">⌫</button>
+        </div>
+
+        <button type="submit" id="auth-submit-btn" class="auth-submit-btn">
+          <span>🔓 잠금 해제</span>
+        </button>
+      </form>
+
+      <div id="auth-status-msg" class="auth-status-msg" aria-live="polite"></div>
+    </div>
+  </div>
   <div id="intro-splash" class="intro-splash" role="dialog" aria-modal="true" aria-label="환영 화면">
     <div class="intro-splash-inner">
       <button type="button" id="intro-close-btn" class="intro-close-btn" aria-label="환영 화면 닫기" title="닫기">✕</button>

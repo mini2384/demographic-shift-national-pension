@@ -2881,3 +2881,272 @@ downloadBtn.addEventListener("click", () => {
 
   renderMessages();
 })();
+
+
+// ---------------------------------------------------------------------------
+// 화려한 VIP 보안 잠금 화면 (비밀번호: 2424) + 자물쇠 해제 & 폭죽/이펙트 엔진
+// ---------------------------------------------------------------------------
+(function initAuthGate() {
+  const gate = document.getElementById("auth-gate");
+  if (!gate) {
+    document.body.classList.remove("auth-locked");
+    return;
+  }
+
+  const PASSCODE = "2424";
+  const canvas = document.getElementById("auth-fx-canvas");
+  const ctx = canvas ? canvas.getContext("2d") : null;
+  const form = document.getElementById("auth-form");
+  const input = document.getElementById("auth-pin-input");
+  const slotsWrap = document.getElementById("auth-pin-boxes");
+  const slots = Array.from(document.querySelectorAll("#auth-pin-boxes .auth-pin-slot"));
+  const statusMsg = document.getElementById("auth-status-msg");
+  const subtitle = document.getElementById("auth-subtitle");
+  const lockSvg = document.getElementById("auth-lock-svg");
+  const keys = Array.from(document.querySelectorAll(".auth-key"));
+
+  let unlocked = false;
+  let animId = null;
+  const ambientStars = [];
+  const burstParticles = [];
+
+  const resizeCanvas = () => {
+    if (!canvas) return;
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+  };
+  resizeCanvas();
+  window.addEventListener("resize", resizeCanvas);
+
+  // 배경 반짝임 파티클 초기화
+  for (let i = 0; i < 65; i += 1) {
+    ambientStars.push({
+      x: Math.random() * (canvas?.width || window.innerWidth),
+      y: Math.random() * (canvas?.height || window.innerHeight),
+      r: 0.9 + Math.random() * 2.1,
+      vy: -0.15 - Math.random() * 0.45,
+      vx: (Math.random() - 0.5) * 0.25,
+      alpha: 0.2 + Math.random() * 0.7,
+      phase: Math.random() * Math.PI * 2,
+      color: ["#fde68a", "#38bdf8", "#6ee7b7", "#f472b6"][i % 4],
+    });
+  }
+
+  const getLockCenter = () => {
+    if (!lockSvg) return { x: window.innerWidth / 2, y: window.innerHeight / 2 - 80 };
+    const rect = lockSvg.getBoundingClientRect();
+    return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+  };
+
+  const spawnBurst = (count, palette, speedMul = 1) => {
+    const origin = getLockCenter();
+    for (let i = 0; i < count; i += 1) {
+      const angle = Math.random() * Math.PI * 2;
+      const speed = (2.8 + Math.random() * 11.5) * speedMul;
+      const isRibbon = Math.random() < 0.35;
+      burstParticles.push({
+        x: origin.x + (Math.random() - 0.5) * 26,
+        y: origin.y + (Math.random() - 0.5) * 26,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - 1.5,
+        size: isRibbon ? 4 + Math.random() * 5 : 2.2 + Math.random() * 3.8,
+        isRibbon,
+        rot: Math.random() * Math.PI * 2,
+        vRot: (Math.random() - 0.5) * 0.28,
+        gravity: 0.14 + Math.random() * 0.08,
+        drag: 0.975,
+        life: 1,
+        decay: 0.011 + Math.random() * 0.012,
+        color: palette[Math.floor(Math.random() * palette.length)],
+      });
+    }
+  };
+
+  const renderFx = () => {
+    if (!ctx || !canvas) return;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // 1. 배경 별빛 파티클
+    for (const s of ambientStars) {
+      s.x += s.vx;
+      s.y += s.vy;
+      s.phase += 0.04;
+      if (s.y < -10) s.y = canvas.height + 10;
+      if (s.x < -10) s.x = canvas.width + 10;
+      if (s.x > canvas.width + 10) s.x = -10;
+
+      const a = Math.max(0.1, Math.min(1, s.alpha + Math.sin(s.phase) * 0.25));
+      ctx.save();
+      ctx.globalAlpha = a;
+      ctx.fillStyle = s.color;
+      ctx.shadowColor = s.color;
+      ctx.shadowBlur = 10;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 2. 해제/오류 폭발 파티클
+    for (let i = burstParticles.length - 1; i >= 0; i -= 1) {
+      const p = burstParticles[i];
+      p.vx *= p.drag;
+      p.vy = p.vy * p.drag + p.gravity;
+      p.x += p.vx;
+      p.y += p.vy;
+      p.rot += p.vRot;
+      p.life -= p.decay;
+
+      if (p.life <= 0) {
+        burstParticles.splice(i, 1);
+        continue;
+      }
+
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, p.life);
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot);
+      ctx.fillStyle = p.color;
+      ctx.shadowColor = p.color;
+      ctx.shadowBlur = 14;
+
+      if (p.isRibbon) {
+        ctx.fillRect(-p.size, -p.size * 0.45, p.size * 2, p.size * 0.9);
+      } else {
+        ctx.beginPath();
+        ctx.arc(0, 0, p.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    animId = requestAnimationFrame(renderFx);
+  };
+  animId = requestAnimationFrame(renderFx);
+
+  const syncSlots = () => {
+    const val = (input?.value || "").replace(/\D/g, "").slice(0, 4);
+    if (input && input.value !== val) input.value = val;
+    slots.forEach((slot, idx) => {
+      slot.classList.toggle("is-filled", idx < val.length);
+      slot.classList.toggle("is-active", idx === Math.min(val.length, 3));
+    });
+  };
+
+  const triggerUnlock = () => {
+    if (unlocked) return;
+    unlocked = true;
+    gate.classList.remove("is-wrong");
+    gate.classList.add("is-unlocking");
+    if (statusMsg) {
+      statusMsg.classList.add("is-success");
+      statusMsg.textContent = "✨ ACCESS GRANTED! 금고가 열립니다...";
+    }
+    if (subtitle) {
+      subtitle.textContent = "인증 완료 · 화려하게 입장합니다!";
+    }
+
+    const celebrationColors = ["#fde047", "#fbbf24", "#38bdf8", "#34d399", "#f472b6", "#ffffff"];
+    spawnBurst(110, celebrationColors, 1.15);
+    setTimeout(() => spawnBurst(95, celebrationColors, 1.35), 190);
+    setTimeout(() => spawnBurst(80, celebrationColors, 0.95), 410);
+
+    setTimeout(() => {
+      gate.classList.add("is-leaving");
+      document.body.classList.remove("auth-locked");
+    }, 1450);
+
+    setTimeout(() => {
+      if (animId) cancelAnimationFrame(animId);
+      window.removeEventListener("resize", resizeCanvas);
+      gate.remove();
+    }, 2150);
+  };
+
+  const triggerWrong = () => {
+    gate.classList.remove("is-wrong");
+    void gate.offsetWidth;
+    gate.classList.add("is-wrong");
+    if (statusMsg) {
+      statusMsg.classList.remove("is-success");
+      statusMsg.textContent = "⚠️ 비밀번호가 올바르지 않습니다. 다시 입력하세요.";
+    }
+    spawnBurst(30, ["#f87171", "#fb7185", "#fbbf24"], 0.65);
+
+    setTimeout(() => {
+      if (unlocked) return;
+      gate.classList.remove("is-wrong");
+      if (input) input.value = "";
+      syncSlots();
+      input?.focus();
+    }, 520);
+  };
+
+  const verifyPin = () => {
+    if (unlocked || !input) return;
+    const val = input.value.replace(/\D/g, "");
+    if (val === PASSCODE) {
+      triggerUnlock();
+    } else {
+      triggerWrong();
+    }
+  };
+
+  input?.addEventListener("input", () => {
+    if (unlocked) return;
+    if (statusMsg) statusMsg.textContent = "";
+    syncSlots();
+    if (input.value.length === 4) {
+      verifyPin();
+    }
+  });
+
+  form?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    verifyPin();
+  });
+
+  slotsWrap?.addEventListener("click", () => input?.focus());
+
+  keys.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (unlocked || !input) return;
+      const key = btn.dataset.key;
+      if (statusMsg) statusMsg.textContent = "";
+      if (key === "clear") {
+        input.value = "";
+      } else if (key === "back") {
+        input.value = input.value.slice(0, -1);
+      } else if (input.value.length < 4) {
+        input.value += key;
+      }
+      syncSlots();
+      input.focus();
+      if (input.value.length === 4) {
+        verifyPin();
+      }
+    });
+  });
+
+  // 화면 어디서든 숫자키/백스페이스를 누르면 바로 입력되도록 지원
+  document.addEventListener("keydown", (e) => {
+    if (unlocked || !document.body.contains(gate)) return;
+    if (document.activeElement !== input) {
+      if (/^[0-9]$/.test(e.key) && input && input.value.length < 4) {
+        input.value += e.key;
+        syncSlots();
+        input.focus();
+        if (input.value.length === 4) verifyPin();
+      } else if (e.key === "Backspace" && input) {
+        input.value = input.value.slice(0, -1);
+        syncSlots();
+        input.focus();
+      } else if (e.key === "Enter") {
+        verifyPin();
+      }
+    }
+  });
+
+  syncSlots();
+  setTimeout(() => input?.focus(), 80);
+})();
