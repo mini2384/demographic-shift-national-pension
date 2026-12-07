@@ -458,40 +458,109 @@
 
     <!-- 결과 영역 -->
     <section class="results-column">
-      <div id="empty-state" class="card empty-state">
-        <div class="empty-badge">처음 오셨나요? 1분 만에 끝나는 노후 자금 진단</div>
-        <h3>연금 지식이 없어도 괜찮아요! 이렇게 이용해 보세요</h3>
-        <p>
-          어려운 금융 계산은 이 앱이 국민연금공단(<strong>{{ nps_meta.latest_period }}</strong>)과 통계청 생명표 원자료로 대신 계산해 드립니다.
-        </p>
+      <div id="empty-state" class="empty-state-stack">
+        <!-- 1. 프로젝트 소개 인포그래픽 카드 -->
+        <section class="card intro-overview-card" aria-label="인구구조 변화와 국민연금 소개">
+          <img
+            src="{{ url_for('static', filename='img/intro-overview.jpg') }}"
+            alt="인구구조 변화와 국민연금 시뮬레이션 소개"
+            class="intro-overview-img"
+          />
+        </section>
 
-        <div class="onboarding-steps">
-          <div class="step-card">
-            <span class="step-num">STEP 1</span>
-            <strong>왼쪽 기본 정보 확인</strong>
-            <p>내 나이와 은퇴 목표 나이, 희망 월 생활비만 맞춰보세요. 나머지는 기본값 그대로 두셔도 됩니다.</p>
+        <!-- 2. 초고령사회 인구구조 변화 인터랙티브 통계 카드 -->
+        <section class="card pyramid-showcase-card" aria-label="초고령사회 변해가는 인구 구조">
+          <div class="pyramid-head">
+            <div>
+              <span class="pyramid-kicker">DEMOGRAPHIC SHIFT</span>
+              <h3>“초고령사회, 변해가는 인구 구조”</h3>
+            </div>
+            <span id="pyr-year-pill" class="pyramid-year-pill">2050년 예상</span>
           </div>
-          <div class="step-card">
-            <span class="step-num">STEP 2</span>
-            <strong>파란 버튼 눌러 결과 보기</strong>
-            <p>국민연금만 받을 때 매달 얼마가 부족한지, 개인연금을 얼마나 더 모아야 하는지 한눈에 나옵니다.</p>
-          </div>
-          <div class="step-card">
-            <span class="step-num">STEP 3</span>
-            <strong>슬라이더·다이얼로 조절</strong>
-            <p>생활비 다이얼과 월 납입액 슬라이더를 움직여 내 돈이 몇 세까지 버티는지 바로 테스트해 보세요!</p>
-          </div>
-        </div>
+          <p class="pyramid-lead">
+            출산율 저하와 기대수명 연장으로 우리 사회의 인구 피라미드가 빠르게 <strong>역삼각형(항아리)</strong> 모양으로 변하고 있습니다. 이는 미래 세대의 부양 부담이 심화됨을 의미합니다.
+          </p>
 
-        <div class="glossary-box">
-          <strong>📖 10초 기초 용어 정리</strong>
-          <div class="glossary-grid">
-            <div><b>국민연금:</b> 나라에서 매달 주는 기본 연금 (물가 연동)</div>
-            <div><b>개인연금(연금저축·IRP):</b> 내가 추가로 모으는 연금 + 세금 환급 혜택</div>
-            <div><b>실질가치:</b> 물가상승을 뺀 <u>오늘 돈 기준</u>의 진짜 구매력</div>
-            <div><b>자산 고갈 시점:</b> 은퇴 후 모은 돈이 다 떨어지는 예상 나이</div>
+          <div class="pyramid-compare-grid">
+            <div class="pyramid-box">
+              <div class="pyramid-box-title">
+                <span class="pyr-icon up">↗</span>
+                <strong>1990년 인구 구조 (피라미드형)</strong>
+              </div>
+              <svg id="pyramid-svg-1990" class="pyramid-svg" viewBox="0 0 220 170" role="img" aria-label="1990년 피라미드형 인구 구조"></svg>
+              <span class="pyramid-sub-caption">과거 (1990년 · 65세+ 5.1%)</span>
+            </div>
+
+            <div class="pyramid-box is-highlight">
+              <div class="pyramid-box-title">
+                <span class="pyr-icon warn">▲</span>
+                <strong id="pyr-dynamic-title">2050년 인구 구조 (역삼각형·항아리형)</strong>
+              </div>
+              <svg id="pyramid-svg-dynamic" class="pyramid-svg" viewBox="0 0 220 170" role="img" aria-label="연도별 변화 인구 구조"></svg>
+              <span id="pyr-dynamic-caption" class="pyramid-sub-caption">미래 (2050년 예상 · 65세+ 40.1%)</span>
+            </div>
           </div>
-        </div>
+
+          <div class="pyramid-slider-wrap">
+            <div class="pyramid-slider-top">
+              <span class="pyramid-slider-label">연도별 인구구조 변화 탐색</span>
+              <div class="pyramid-quick-years" role="group" aria-label="기준 연도 빠른 선택">
+                <button type="button" class="pyr-year-btn" data-year="1990">1990년</button>
+                <button type="button" class="pyr-year-btn" data-year="2025">2025년 현재</button>
+                <button type="button" class="pyr-year-btn active" data-year="2050">2050년 예상</button>
+              </div>
+            </div>
+            <input type="range" id="pyramid-year-slider" class="living-dial" min="1990" max="2050" step="5" value="2050" aria-label="인구 구조 연도 슬라이더" />
+            <div class="pyramid-kpis">
+              <div class="pyr-kpi-item">
+                <span>65세 이상 고령인구 비중</span>
+                <strong id="pyr-kpi-elderly">40.1%</strong>
+              </div>
+              <div class="pyr-kpi-item">
+                <span>생산연령(15~64세) 100명당 부양 노인</span>
+                <strong id="pyr-kpi-support">77.3명</strong>
+              </div>
+            </div>
+          </div>
+          <small class="pyramid-footnote">* 위 데이터는 통계청 장래인구추계 연령별 인구 구조 추이를 재구성한 시각화입니다.</small>
+        </section>
+
+        <!-- 3. 앱 이용 가이드 카드 -->
+        <section class="card empty-state empty-guide-card">
+          <div class="empty-badge">처음 오셨나요? 1분 만에 끝나는 노후 자금 진단</div>
+          <h3>연금 지식이 없어도 괜찮아요! 이렇게 이용해 보세요</h3>
+          <p>
+            어려운 금융 계산은 이 앱이 국민연금공단(<strong>{{ nps_meta.latest_period }}</strong>)과 통계청 생명표 원자료로 대신 계산해 드립니다.
+          </p>
+
+          <div class="onboarding-steps">
+            <div class="step-card">
+              <span class="step-num">STEP 1</span>
+              <strong>왼쪽 기본 정보 확인</strong>
+              <p>내 나이와 은퇴 목표 나이, 희망 월 생활비만 맞춰보세요. 나머지는 기본값 그대로 두셔도 됩니다.</p>
+            </div>
+            <div class="step-card">
+              <span class="step-num">STEP 2</span>
+              <strong>파란 버튼 눌러 결과 보기</strong>
+              <p>국민연금만 받을 때 매달 얼마가 부족한지, 개인연금을 얼마나 더 모아야 하는지 한눈에 나옵니다.</p>
+            </div>
+            <div class="step-card">
+              <span class="step-num">STEP 3</span>
+              <strong>슬라이더·다이얼로 조절</strong>
+              <p>생활비 다이얼과 월 납입액 슬라이더를 움직여 내 돈이 몇 세까지 버티는지 바로 테스트해 보세요!</p>
+            </div>
+          </div>
+
+          <div class="glossary-box">
+            <strong>📖 10초 기초 용어 정리</strong>
+            <div class="glossary-grid">
+              <div><b>국민연금:</b> 나라에서 매달 주는 기본 연금 (물가 연동)</div>
+              <div><b>개인연금(연금저축·IRP):</b> 내가 추가로 모으는 연금 + 세금 환급 혜택</div>
+              <div><b>실질가치:</b> 물가상승을 뺀 <u>오늘 돈 기준</u>의 진짜 구매력</div>
+              <div><b>자산 고갈 시점:</b> 은퇴 후 모은 돈이 다 떨어지는 예상 나이</div>
+            </div>
+          </div>
+        </section>
       </div>
 
       <div id="results-area" class="hidden">

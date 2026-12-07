@@ -2348,3 +2348,107 @@ downloadBtn.addEventListener("click", () => {
 
   renderPresets();
 })();
+
+// ---------------------------------------------------------------------------
+// 초기 화면 인터랙티브 인구 피라미드 (1990 ~ 2050 변화 시각화)
+// ---------------------------------------------------------------------------
+(function initDemographicPyramid() {
+  const svg1990 = document.getElementById("pyramid-svg-1990");
+  const svgDyn = document.getElementById("pyramid-svg-dynamic");
+  const slider = document.getElementById("pyramid-year-slider");
+  if (!svg1990 || !svgDyn || !slider) return;
+
+  // 연령대별 비중 (0~9세부터 90세 이상까지 10개 구간, % 근사)
+  const COHORTS_1990 = [16.2, 19.5, 20.8, 17.6, 10.8, 7.2, 4.4, 2.3, 1.0, 0.2];
+  const COHORTS_2025 = [5.8, 8.6, 11.4, 12.6, 15.2, 16.8, 14.5, 8.9, 4.7, 1.5];
+  const COHORTS_2050 = [4.2, 4.9, 6.2, 7.6, 10.2, 13.8, 16.4, 16.2, 13.4, 7.1];
+
+  const getInterpolated = (year) => {
+    const y = Math.min(2050, Math.max(1990, Number(year) || 2050));
+    let arr;
+    let elderlyPct;
+    let supportRatio;
+    if (y <= 2025) {
+      const t = (y - 1990) / (2025 - 1990);
+      arr = COHORTS_1990.map((v, i) => v + (COHORTS_2025[i] - v) * t);
+      elderlyPct = 5.1 + (20.3 - 5.1) * t;
+      supportRatio = 7.4 + (29.3 - 7.4) * t;
+    } else {
+      const t = (y - 2025) / (2050 - 2025);
+      arr = COHORTS_2025.map((v, i) => v + (COHORTS_2050[i] - v) * t);
+      elderlyPct = 20.3 + (40.1 - 20.3) * t;
+      supportRatio = 29.3 + (77.3 - 29.3) * t;
+    }
+    return { year: y, arr, elderlyPct, supportRatio };
+  };
+
+  const renderPyramidSvg = (svgEl, cohorts, isHighlightMode) => {
+    const W = 220;
+    const H = 170;
+    const cx = W / 2;
+    const maxBarW = 86;
+    const rowH = 13.5;
+    const topPad = 10;
+    const maxVal = 22;
+
+    const bars = cohorts
+      .map((val, idx) => {
+        const revIdx = cohorts.length - 1 - idx; // 위쪽이 고령층(90+), 아래쪽이 유소년(0~9)
+        const y = topPad + idx * (rowH + 1.8);
+        const w = Math.max(4, (cohorts[revIdx] / maxVal) * maxBarW);
+        const isSenior = revIdx >= 7; // 70대 이상 강조
+        const leftColor = isHighlightMode
+          ? (isSenior ? "#60a5fa" : "#4f86f7")
+          : "#5b8def";
+        const rightColor = isHighlightMode
+          ? (revIdx >= 6 ? "#e05252" : "#5b8def")
+          : "#4a7de0";
+
+        return `
+          <rect x="${(cx - w - 1).toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${rowH}" rx="2" fill="${leftColor}" opacity="0.92" />
+          <rect x="${(cx + 1).toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${rowH}" rx="2" fill="${rightColor}" opacity="0.92" />
+        `;
+      })
+      .join("");
+
+    svgEl.innerHTML = `
+      <line x1="${cx}" y1="6" x2="${cx}" y2="${H - 6}" stroke="var(--border)" stroke-width="1" />
+      ${bars}
+    `;
+  };
+
+  const updateDynamicYear = (year) => {
+    const { year: y, arr, elderlyPct, supportRatio } = getInterpolated(year);
+    renderPyramidSvg(svgDyn, arr, y >= 2015);
+
+    const shapeLabel = y <= 2005 ? "피라미드형" : (y <= 2030 ? "항아리형 전환기" : "역삼각형·항아리형");
+    const eraTag = y <= 2005 ? "과거" : (y <= 2026 ? "현재" : "미래 예상");
+
+    const titleEl = document.getElementById("pyr-dynamic-title");
+    const capEl = document.getElementById("pyr-dynamic-caption");
+    const pillEl = document.getElementById("pyr-year-pill");
+    const kpiEld = document.getElementById("pyr-kpi-elderly");
+    const kpiSup = document.getElementById("pyr-kpi-support");
+
+    if (titleEl) titleEl.textContent = `${y}년 인구 구조 (${shapeLabel})`;
+    if (capEl) capEl.textContent = `${eraTag} (${y}년 · 65세+ ${elderlyPct.toFixed(1)}%)`;
+    if (pillEl) pillEl.textContent = `${y}년 ${y > 2026 ? "예상" : "기준"}`;
+    if (kpiEld) kpiEld.textContent = `${elderlyPct.toFixed(1)}%`;
+    if (kpiSup) kpiSup.textContent = `${supportRatio.toFixed(1)}명`;
+
+    document.querySelectorAll(".pyr-year-btn").forEach((b) => {
+      b.classList.toggle("active", Number(b.dataset.year) === y);
+    });
+  };
+
+  renderPyramidSvg(svg1990, COHORTS_1990, false);
+  updateDynamicYear(slider.value);
+
+  slider.addEventListener("input", () => updateDynamicYear(slider.value));
+  document.querySelectorAll(".pyr-year-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      slider.value = btn.dataset.year;
+      updateDynamicYear(btn.dataset.year);
+    });
+  });
+})();

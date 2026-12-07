@@ -3188,3 +3188,223 @@ body.intro-active {
 .custom-preset-del:hover {
   color: var(--warning);
 }
+
+/* ---------------------------------------------------------------------------
+   초기 화면 (#empty-state) 3단 모던 레이아웃 & 인구 피라미드 카드
+   --------------------------------------------------------------------------- */
+.empty-state-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.intro-overview-card {
+  padding: 0;
+  overflow: hidden;
+  border-radius: 16px;
+}
+
+.intro-overview-img {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.pyramid-showcase-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.pyramid-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.pyramid-kicker {
+  display: inline-block;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--primary);
+  margin-bottom: 2px;
+}
+
+.pyramid-head h3 {
+  margin: 0;
+  font-size: 1.12rem;
+  color: var(--text);
+}
+
+.pyramid-year-pill {
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(37, 99, 235, 0.12);
+  color: var(--primary);
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.pyramid-lead {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+  line-height: 1.55;
+}
+
+.pyramid-compare-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}
+
+@media (max-width: 640px) {
+  .pyramid-compare-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.pyramid-box {
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.pyramid-box.is-highlight {
+  border-color: rgba(239, 68, 68, 0.35);
+}
+
+.pyramid-box-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  color: var(--text);
+}
+
+.pyr-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.pyr-icon.up {
+  background: var(--accent-light);
+  color: var(--accent);
+}
+
+.pyr-icon.warn {
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+
+.pyramid-svg {
+  width: 100%;
+  max-width: 220px;
+  height: auto;
+  display: block;
+}
+
+.pyramid-sub-caption {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.pyramid-slider-wrap {
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pyramid-slider-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pyramid-slider-label {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.pyramid-quick-years {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.pyr-year-btn {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.73rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.pyr-year-btn:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.pyr-year-btn.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+}
+
+.pyramid-kpis {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+
+.pyr-kpi-item {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 8px 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.pyr-kpi-item span {
+  font-size: 0.74rem;
+  color: var(--muted);
+}
+
+.pyr-kpi-item strong {
+  font-size: 0.92rem;
+  color: var(--primary);
+}
+
+.pyramid-footnote {
+  font-size: 0.73rem;
+  color: var(--muted);
+}
