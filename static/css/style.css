@@ -2565,10 +2565,10 @@ body.intro-active {
 }
 
 .intro-splash-inner {
-  display: flex;
-  flex-direction: column;
+  position: relative;
+  display: inline-flex;
   align-items: center;
-  gap: 16px;
+  justify-content: center;
   max-width: 100%;
   opacity: 0;
   transform: scale(1.06);
@@ -2580,8 +2580,9 @@ body.intro-active {
 
 .intro-splash-img {
   width: min(760px, 90vw);
-  max-height: 76vh;
+  max-height: 84vh;
   height: auto;
+  display: block;
   object-fit: contain;
   border-radius: 20px;
   border: 1px solid rgba(148, 163, 184, 0.24);
@@ -2589,28 +2590,38 @@ body.intro-active {
   box-shadow: 0 28px 70px rgba(7, 17, 36, 0.55);
 }
 
-.intro-start-btn {
-  padding: 12px 28px;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  background: linear-gradient(135deg, #1a4b8c 0%, #2563eb 100%);
-  color: #ffffff;
-  font-size: 0.96rem;
-  font-weight: 800;
-  letter-spacing: -0.01em;
-  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.38);
+.intro-close-btn {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 2;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(7, 25, 52, 0.72);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: #f8fafc;
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
-  transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+  transition: transform 0.15s ease, background 0.15s ease, border-color 0.15s ease;
 }
 
-.intro-start-btn:hover {
-  transform: translateY(-2px);
-  filter: brightness(1.08);
-  box-shadow: 0 16px 34px rgba(37, 99, 235, 0.42);
+.intro-close-btn:hover {
+  transform: scale(1.08);
+  background: rgba(26, 75, 140, 0.92);
+  border-color: rgba(255, 255, 255, 0.5);
 }
 
-.intro-start-btn:active {
-  transform: translateY(0);
+.intro-close-btn:active {
+  transform: scale(0.96);
 }
 
 .intro-splash.is-visible .intro-splash-inner {

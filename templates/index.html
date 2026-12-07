@@ -9,12 +9,12 @@
 <body class="intro-active">
   <div id="intro-splash" class="intro-splash" role="dialog" aria-modal="true" aria-label="환영 화면">
     <div class="intro-splash-inner">
+      <button type="button" id="intro-close-btn" class="intro-close-btn" aria-label="환영 화면 닫기" title="닫기">✕</button>
       <img
         src="{{ url_for('static', filename='img/intro-overview.jpg') }}"
         alt="인구구조 변화와 국민연금 시뮬레이션 소개"
         class="intro-splash-img"
       />
-      <button type="button" id="intro-start-btn" class="intro-start-btn">시뮬레이션 시작하기 →</button>
     </div>
   </div>
   <header class="hero hero-with-banner">

@@ -2115,7 +2115,7 @@ downloadBtn.addEventListener("click", () => {
 // ---------------------------------------------------------------------------
 (function initIntroSplash() {
   const splash = document.getElementById("intro-splash");
-  const startBtn = document.getElementById("intro-start-btn");
+  const closeBtn = document.getElementById("intro-close-btn");
   if (!splash) {
     document.body.classList.remove("intro-active");
     return;
@@ -2139,7 +2139,7 @@ downloadBtn.addEventListener("click", () => {
     });
   });
 
-  startBtn?.addEventListener("click", dismissIntro);
+  closeBtn?.addEventListener("click", dismissIntro);
 })();
 
 // ---------------------------------------------------------------------------
