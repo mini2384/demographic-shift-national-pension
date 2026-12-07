@@ -921,9 +921,15 @@ function clearError() {
 
 const APP_USAGE_TIPS = [
   "🌙 우측 상단의 다크 모드를 이용해 눈의 피로를 줄여 보세요!",
-  "🎚️ 각 숫자 입력칸 위의 다이얼을 움직이면 손쉽게 값을 조절할 수 있습니다.",
+  "🤖 화면 맨 아래 'AI 질문창' 바를 클릭하거나 위로 드래그하면 연금 계산·원자료 궁금증을 바로 물어볼 수 있어요.",
+  "💾 나만의 시뮬레이션 설정을 최대 5개까지 저장해 두고 버튼 한 번으로 불러와 비교할 수 있습니다.",
+  "📊 'CSV 실제 평균값 사용'을 켜면 국민연금공단 실제 성별·연령대별 평균 가입기간과 기준소득월액이 자동 적용됩니다.",
+  "🧬 은퇴·기대수명 연동 버튼을 누르면 통계청 생명표 기준 예상 수령기간이 퇴직·개인연금에 자동 반영됩니다.",
+  "🔍 각 입력칸 옆 'ⓘ 계산 근거'를 누르면 해당 항목의 계산식과 원자료 출처를 바로 확인할 수 있어요.",
+  "📚 좌측 상단 '☰ 메뉴 → 원자료 인사이트'에서 시뮬레이션에 쓰인 통계와 출처 해설을 한눈에 볼 수 있습니다.",
   "💡 실질가치·명목가치 전환 버튼으로 물가상승이 반영된 오늘의 구매력을 확인해 보세요.",
   "🔗 상단 바로가기(Alt+1, Alt+2)로 국민연금공단·통계청 원자료를 바로 열 수 있습니다.",
+  "✨ 로고 옆 '!' 느낌표를 눌러 숨겨진 제작진 비하인드 스토리도 구경해 보세요!",
 ];
 let tipIntervalId = null;
 let tipIndex = 0;
@@ -937,8 +943,8 @@ function setLoading(loading) {
   loadingOverlay.classList.toggle("hidden", !loading);
 
   if (loading) {
-    tipIndex = 0;
-    loadingTipText.textContent = APP_USAGE_TIPS[0];
+    tipIndex = Math.floor(Math.random() * APP_USAGE_TIPS.length);
+    loadingTipText.textContent = APP_USAGE_TIPS[tipIndex];
     if (tipIntervalId) clearInterval(tipIntervalId);
     tipIntervalId = setInterval(() => {
       tipIndex = (tipIndex + 1) % APP_USAGE_TIPS.length;
