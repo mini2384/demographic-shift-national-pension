@@ -2566,8 +2566,8 @@ body.intro-active {
 }
 
 .intro-splash-img {
-  width: min(460px, 86vw);
-  max-height: 84vh;
+  width: min(780px, 90vw);
+  max-height: 86vh;
   height: auto;
   object-fit: contain;
   border-radius: 24px;
