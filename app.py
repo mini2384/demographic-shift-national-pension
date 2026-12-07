@@ -331,13 +331,13 @@ def calc_life_annuity_monthly(nest_egg: float, retirement_age: int, gender: str,
     if l_retire <= 0:
         return 0
 
-    # 은퇴 나이부터 100세까지 생존확률 가중 연금현가계수(연 단위 -> 월 환산)
+    # 은퇴 나이부터 100세까지 생존확률 가중 연금현가계수(월 분할 수령 근사: 연중앙 t-0.5 할인)
     pv_factor_years = 0.0
     for age in range(retirement_age + 1, 101):
         t = age - retirement_age
         l_age = sv_map.get(age, 0.0)
         prob_survive = l_age / l_retire
-        pv_factor_years += prob_survive / ((1.0 + payout_rate) ** t)
+        pv_factor_years += prob_survive / ((1.0 + payout_rate) ** (t - 0.5))
 
     if pv_factor_years <= 0:
         return 0
@@ -497,9 +497,9 @@ def run_simulation(params: dict) -> dict:
                 gross_real_fixed = real_nest_egg / retire_months
             real_private_monthly = round(gross_real_fixed * (1.0 - PENSION_INCOME_TAX_RATE))
 
-            # 종신형 (생명표 생존확률 반영)
-            private_life_after_tax = calc_life_annuity_monthly(nest_egg, retirement_age, gender)
-            real_private_life = round(private_life_after_tax / inflation_factor)
+            # 종신형 (생명표 생존확률 반영, 명목/실질 각각 동일 인출 수익률 기준 적용)
+            private_life_after_tax = calc_life_annuity_monthly(nest_egg, retirement_age, gender, payout_r_annual)
+            real_private_life = calc_life_annuity_monthly(real_nest_egg, retirement_age, gender, real_payout_annual)
 
             # 연말정산 세액공제 환급액
             annual_contrib = add_monthly * 12
@@ -535,9 +535,10 @@ def run_simulation(params: dict) -> dict:
     # 원자료 기반 인구구조·장수 리스크 인사이트 (국민연금 CSV + 통계청 생명표 CSV)
     custom_sc = scenarios[-1]
     user_priv_nest_nom = priv_init_nest + custom_sc["estimated_nest_egg"]
+    user_priv_real_nest = user_priv_nest_nom / inflation_factor
     user_priv_fixed_real = existing_priv_real + calc_real_monthly_payout(custom_sc["estimated_nest_egg"], params["private_payout_years"])
-    user_priv_life_nom = calc_life_annuity_monthly(user_priv_nest_nom, retirement_age, gender)
-    user_priv_life_real = round(user_priv_life_nom / inflation_factor)
+    user_priv_life_nom = calc_life_annuity_monthly(user_priv_nest_nom, retirement_age, gender, payout_r_annual)
+    user_priv_life_real = calc_life_annuity_monthly(user_priv_real_nest, retirement_age, gender, real_payout_annual)
 
     all_types = [
         {
