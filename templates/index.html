@@ -799,6 +799,30 @@
         <span class="insight-source-pill">국민연금공단 12개월 통계 · 통계청 2024년 생명표</span>
       </div>
 
+      <!-- 상단 핵심 원자료 KPI 4종 -->
+      <div class="ins-kpi-grid">
+        <article class="ins-kpi-card">
+          <span>전체 노령연금 수급자</span>
+          <strong id="ins-kpi-recipients">-</strong>
+          <small id="ins-kpi-recipients-sub">-</small>
+        </article>
+        <article class="ins-kpi-card">
+          <span>월 전체 지급총액</span>
+          <strong id="ins-kpi-amount">-</strong>
+          <small id="ins-kpi-amount-sub">-</small>
+        </article>
+        <article class="ins-kpi-card">
+          <span>완전노령 vs 전체 평균</span>
+          <strong id="ins-kpi-gap">-</strong>
+          <small id="ins-kpi-gap-sub">-</small>
+        </article>
+        <article class="ins-kpi-card">
+          <span>65세 기대여명 (남 / 여)</span>
+          <strong id="ins-kpi-life">-</strong>
+          <small id="ins-kpi-life-sub">-</small>
+        </article>
+      </div>
+
       <div class="insights-grid">
         <!-- 좌측: 초고령사회 국민연금 수급 추이 & 실제 수급자 격차 -->
         <div class="insight-panel">
@@ -827,6 +851,59 @@
           <div id="longevity-warning-box" class="longevity-warning"></div>
           <div id="life-vs-fixed-box" class="life-compare-box"></div>
         </div>
+      </div>
+
+      <!-- 하단 확장 인사이트 2열 -->
+      <div class="insights-grid ins-secondary-grid">
+        <!-- 좌: 1인당 월평균 12개월 변화 & 유형별 지급총액 비중 -->
+        <div class="insight-panel">
+          <div class="insight-panel-head">
+            <h3>💳 1인당 월평균 추이 &amp; 지급총액 비중</h3>
+            <span class="insight-badge">2025.07 ~ 2026.06</span>
+          </div>
+          <p class="insight-desc">수급자 수 비중과 실제 지급 예산 비중을 비교하면 완전노령연금에 재정이 집중되는 구조를 확인할 수 있습니다.</p>
+          <div class="mini-trend-wrap">
+            <svg id="nps-avg-trend-svg" viewBox="0 0 360 115" role="img" aria-label="최근 12개월 1인당 월평균 수령액 추이"></svg>
+          </div>
+          <div class="type-compare-wrap">
+            <strong class="sub-block-title">주요 유형별 월 지급총액 비중</strong>
+            <div id="nps-budget-shares" class="budget-share-list"></div>
+          </div>
+        </div>
+
+        <!-- 우: 통계청 2024년 생명표 성별·은퇴연령별 기대여명 비교표 -->
+        <div class="insight-panel">
+          <div class="insight-panel-head">
+            <h3>🧬 통계청 생명표 성별·은퇴연령별 비교</h3>
+            <span class="insight-badge accent">2024년 기준</span>
+          </div>
+          <p class="insight-desc">같은 나이에 은퇴하더라도 성별에 따라 남은 기대여명과 만 90세까지 생존할 확률이 크게 다릅니다.</p>
+          <div class="ins-table-wrap">
+            <table class="ins-table" aria-label="성별 은퇴연령별 기대여명 비교표">
+              <thead>
+                <tr>
+                  <th>은퇴 나이</th>
+                  <th>전체 기대여명</th>
+                  <th>남자 (90세 생존)</th>
+                  <th>여자 (90세 생존)</th>
+                </tr>
+              </thead>
+              <tbody id="life-gender-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- 원자료 출처 및 바로가기 카드 -->
+      <div class="ins-source-card">
+        <div class="section-header">
+          <h3>📚 원자료 출처 및 기준 안내</h3>
+          <div class="action-buttons">
+            <a href="https://www.nps.or.kr" target="_blank" rel="noopener noreferrer" class="btn-secondary link-btn">국민연금공단 ↗</a>
+            <a href="https://kosis.kr" target="_blank" rel="noopener noreferrer" class="btn-secondary link-btn">KOSIS 생명표 ↗</a>
+          </div>
+        </div>
+        <ul id="ins-source-list" class="verification-list"></ul>
       </div>
     </section>
   </main>

@@ -545,6 +545,8 @@ def run_simulation(params: dict) -> dict:
             "description": rec["description"],
             "avg_monthly": rec["avg_monthly"],
             "recipients": rec["recipients"],
+            "total_amount": rec["total_amount"],
+            "amount_share_pct": round((rec["total_amount"] / NPS_DATA["total_amount"]) * 100, 1) if NPS_DATA["total_amount"] > 0 else 0.0,
             "share_pct": rec["share_pct"],
             "growth_count": rec["growth_count"],
             "growth_pct": rec["growth_pct"],
@@ -556,6 +558,22 @@ def run_simulation(params: dict) -> dict:
     all_types.sort(key=lambda x: x["recipients"], reverse=True)
 
     compare_types = all_types[:4]
+
+    gender_age_matrix = []
+    for m_age in (55, 60, 65, 70):
+        row = {"age": m_age, "genders": {}}
+        for g_name in ("전체", "남자", "여자"):
+            g_le = round(LIFE_DATA["life_expectancy"][g_name].get(m_age, 20.0), 1)
+            g_sv = LIFE_DATA["survivors"][g_name]
+            l_base = g_sv.get(m_age, 1.0)
+            l_90 = g_sv.get(90, 0.0)
+            surv_90 = round((l_90 / l_base) * 100, 1) if l_base > 0 else 0.0
+            row["genders"][g_name] = {
+                "life_expectancy": g_le,
+                "expected_age": round(m_age + g_le, 1),
+                "survive_90_pct": surv_90,
+            }
+        gender_age_matrix.append(row)
 
     survival_milestones = calc_survival_milestones(retirement_age, gender)
     priv_end_age = retirement_age + params["private_payout_years"]
@@ -588,6 +606,7 @@ def run_simulation(params: dict) -> dict:
                 "full_type_avg": NPS_DATA["records"]["완전노령연금"]["avg_monthly"],
                 "overall_avg": NPS_DATA["overall_avg_monthly"],
                 "total_recipients": NPS_DATA["total_recipients"],
+                "total_amount": NPS_DATA["total_amount"],
                 "recipient_growth_count": NPS_DATA["recipient_growth_count"],
                 "recipient_growth_pct": NPS_DATA["recipient_growth_pct"],
                 "amount_growth_pct": NPS_DATA["amount_growth_pct"],
@@ -609,6 +628,7 @@ def run_simulation(params: dict) -> dict:
                 "fixed_monthly_real": user_priv_fixed_real,
                 "life_monthly_real": user_priv_life_real,
                 "payout_years": params["private_payout_years"],
+                "gender_age_matrix": gender_age_matrix,
             },
         },
         "verification": {

@@ -1567,6 +1567,58 @@ function renderNpsTrendSvg(trend) {
   `;
 }
 
+function renderNpsAvgTrendSvg(trend) {
+  const svg = document.getElementById("nps-avg-trend-svg");
+  if (!svg || !trend || trend.length < 2) return;
+
+  const W = 360;
+  const H = 115;
+  const padL = 46;
+  const padR = 14;
+  const padT = 16;
+  const padB = 24;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+
+  const vals = trend.map((d) => d.avg_monthly);
+  const minV = Math.min(...vals);
+  const maxV = Math.max(...vals);
+  const span = Math.max(1, maxV - minV);
+
+  const pts = trend.map((d, idx) => {
+    const x = padL + (idx / (trend.length - 1)) * plotW;
+    const y = padT + plotH - ((d.avg_monthly - minV) / span) * plotH;
+    return { x, y, d };
+  });
+
+  const linePath = pts.map((pt, i) => `${i === 0 ? "M" : "L"}${pt.x.toFixed(1)},${pt.y.toFixed(1)}`).join(" ");
+  const areaPath = `${linePath} L${pts[pts.length - 1].x.toFixed(1)},${(padT + plotH).toFixed(1)} L${pts[0].x.toFixed(1)},${(padT + plotH).toFixed(1)} Z`;
+
+  const firstLabel = trend[0].period.replace("년 ", ".").replace("월", "");
+  const lastLabel = trend[trend.length - 1].period.replace("년 ", ".").replace("월", "");
+  const minLabel = `${(minV / 10000).toFixed(1)}만`;
+  const maxLabel = `${(maxV / 10000).toFixed(1)}만`;
+
+  svg.innerHTML = `
+    <defs>
+      <linearGradient id="npsAvgFill" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#0f9d7a" stop-opacity="0.28" />
+        <stop offset="100%" stop-color="#0f9d7a" stop-opacity="0.02" />
+      </linearGradient>
+    </defs>
+    <line x1="${padL}" y1="${padT}" x2="${W - padR}" y2="${padT}" stroke="var(--border)" stroke-dasharray="3 3" />
+    <line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" stroke="var(--border)" />
+    <path d="${areaPath}" fill="url(#npsAvgFill)" />
+    <path d="${linePath}" fill="none" stroke="var(--accent)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+    <circle cx="${pts[0].x.toFixed(1)}" cy="${pts[0].y.toFixed(1)}" r="3.2" fill="var(--accent)" />
+    <circle cx="${pts[pts.length - 1].x.toFixed(1)}" cy="${pts[pts.length - 1].y.toFixed(1)}" r="3.8" fill="var(--primary)" />
+    <text x="${padL - 5}" y="${padT + 4}" text-anchor="end" font-size="9.5" fill="var(--muted)">${maxLabel}</text>
+    <text x="${padL - 5}" y="${padT + plotH + 3}" text-anchor="end" font-size="9.5" fill="var(--muted)">${minLabel}</text>
+    <text x="${padL}" y="${H - 6}" text-anchor="start" font-size="9.5" fill="var(--muted)">${firstLabel}</text>
+    <text x="${W - padR}" y="${H - 6}" text-anchor="end" font-size="9.5" fill="var(--muted)">${lastLabel}</text>
+  `;
+}
+
 function renderDemographicInsights(res) {
   const ins = res?.demographic_insights;
   if (!ins) return;
@@ -1685,6 +1737,93 @@ function renderDemographicInsights(res) {
         </div>
       `;
     }
+  }
+
+  // 상단 KPI 4종 & 하단 확장 인사이트(지급총액 비중, 1인당 평균 추이, 생명표 비교표, 출처)
+  if (bench) {
+    const kpiRec = document.getElementById("ins-kpi-recipients");
+    const kpiRecSub = document.getElementById("ins-kpi-recipients-sub");
+    const kpiAmt = document.getElementById("ins-kpi-amount");
+    const kpiAmtSub = document.getElementById("ins-kpi-amount-sub");
+    const kpiGap = document.getElementById("ins-kpi-gap");
+    const kpiGapSub = document.getElementById("ins-kpi-gap-sub");
+
+    if (kpiRec) kpiRec.textContent = `${(bench.total_recipients / 10000).toFixed(1)}만 명`;
+    if (kpiRecSub) kpiRecSub.textContent = `1년 새 +${Math.round(bench.recipient_growth_count / 10000).toLocaleString("ko-KR")}만 명 (+${bench.recipient_growth_pct}%)`;
+
+    if (kpiAmt && bench.total_amount) {
+      const jo = (bench.total_amount / 1000000000000).toFixed(2);
+      kpiAmt.textContent = `약 ${jo}조 원`;
+    }
+    if (kpiAmtSub) kpiAmtSub.textContent = `${bench.latest_period} 기준 · 1년 +${bench.amount_growth_pct}%`;
+
+    const ratioGap = bench.overall_avg > 0 ? (bench.full_type_avg / bench.overall_avg).toFixed(2) : "-";
+    if (kpiGap) kpiGap.textContent = `${ratioGap}배 격차`;
+    if (kpiGapSub) kpiGapSub.textContent = `완전 ${formatManWon(bench.full_type_avg)} vs 평균 ${formatManWon(bench.overall_avg)}`;
+
+    renderNpsAvgTrendSvg(bench.overall_trend);
+
+    const budgetEl = document.getElementById("nps-budget-shares");
+    if (budgetEl && bench.all_types) {
+      const topTypes = bench.all_types.slice(0, 5);
+      budgetEl.innerHTML = topTypes
+        .map((t) => {
+          const pct = t.amount_share_pct ?? 0;
+          const eok = Math.round((t.total_amount || 0) / 100000000).toLocaleString("ko-KR");
+          return `
+            <div class="budget-share-row">
+              <div class="type-bar-meta">
+                <span>${t.name}</span>
+                <strong>${pct}% <small>(월 ${eok}억 원)</small></strong>
+              </div>
+              <div class="type-bar-track">
+                <div class="type-bar-fill ${t.name === "완전노령연금" ? "is-full" : ""}" style="width: ${Math.min(100, pct)}%"></div>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+    }
+  }
+
+  if (lon && lon.gender_age_matrix) {
+    const row65 = lon.gender_age_matrix.find((r) => r.age === 65);
+    const kpiLife = document.getElementById("ins-kpi-life");
+    const kpiLifeSub = document.getElementById("ins-kpi-life-sub");
+    if (kpiLife && row65) {
+      const mLe = row65.genders["남자"]?.life_expectancy;
+      const fLe = row65.genders["여자"]?.life_expectancy;
+      kpiLife.textContent = `남 ${mLe}년 · 여 ${fLe}년`;
+      if (kpiLifeSub) kpiLifeSub.textContent = `65세 기준 여성 +${(fLe - mLe).toFixed(1)}년 더 생존`;
+    }
+
+    const tbody = document.getElementById("life-gender-table-body");
+    if (tbody) {
+      tbody.innerHTML = lon.gender_age_matrix
+        .map((r) => {
+          const all = r.genders["전체"];
+          const man = r.genders["남자"];
+          const wom = r.genders["여자"];
+          return `
+            <tr class="${r.age === 65 ? "is-highlight-row" : ""}">
+              <td><strong>만 ${r.age}세</strong></td>
+              <td>${all.life_expectancy}년 <small>(${all.expected_age}세)</small></td>
+              <td>${man.life_expectancy}년 <small>(${man.survive_90_pct}%)</small></td>
+              <td>${wom.life_expectancy}년 <small>(${wom.survive_90_pct}%)</small></td>
+            </tr>
+          `;
+        })
+        .join("");
+    }
+  }
+
+  const srcList = document.getElementById("ins-source-list");
+  if (srcList && bench && lon) {
+    srcList.innerHTML = `
+      <li><strong>국민연금공단 노령종류별 지급현황:</strong> ${bench.period_range} (최신월: ${bench.latest_period}, 총 8개 노령급여 유형 · 수급자 ${bench.total_recipients.toLocaleString("ko-KR")}명)</li>
+      <li><strong>통계청 생명표 (2024년 기준):</strong> 0세~100세 이상 성별(전체·남자·여자) 기대여명 및 생존자 수(l<sub>x</sub>) 원자료</li>
+      <li><strong>법정 계산 기준:</strong> 국민연금법 제51조 2026년 개정 기본연금액 산식(계수 1.29 · 소득대체율 43% · A값 3,089,062원)</li>
+    `;
   }
 }
 
