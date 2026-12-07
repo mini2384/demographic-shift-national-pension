@@ -2169,9 +2169,16 @@ function renderResults(res) {
   resultsArea.classList.remove("hidden");
 }
 
+let manualSubmitClicked = false;
+submitBtn?.addEventListener("click", () => {
+  manualSubmitClicked = true;
+});
+
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
   if (isSubmitting) return;
+  const isManualButtonTrigger = e.submitter === submitBtn || manualSubmitClicked;
+  manualSubmitClicked = false;
   clearError();
 
   const npsF = getNpsFormulaParams();
@@ -2207,12 +2214,18 @@ form.addEventListener("submit", async (e) => {
   }
 
   setLoading(true);
+  const minDelayPromise = isManualButtonTrigger
+    ? new Promise((resolve) => setTimeout(resolve, 3000))
+    : Promise.resolve();
   try {
-    const resp = await fetch("/analyze", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
+    const [resp] = await Promise.all([
+      fetch("/analyze", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      }),
+      minDelayPromise,
+    ]);
     const data = await resp.json();
     if (!resp.ok || !data.ok) {
       showError(data.error || "분석 요청 중 오류가 발생했습니다.");
