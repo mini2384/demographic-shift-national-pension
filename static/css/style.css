@@ -3781,12 +3781,18 @@ body.intro-active {
   left: 50%;
   bottom: 0;
   transform: translateX(-50%);
-  width: min(660px, 94vw);
+  width: min(620px, 48vw);
   z-index: 9200;
   pointer-events: none;
   display: flex;
   flex-direction: column;
   align-items: center;
+}
+
+@media (max-width: 900px) {
+  .chatbot-dock {
+    width: min(620px, 94vw);
+  }
 }
 
 .chatbot-bar {
@@ -3877,9 +3883,9 @@ body.intro-active {
   left: 0;
   right: 0;
   bottom: 0;
-  height: 48vh;
-  min-height: 330px;
-  max-height: 520px;
+  height: 54vh;
+  min-height: 360px;
+  max-height: 580px;
   border-radius: 20px 20px 0 0;
   background: var(--surface);
   border: 1px solid var(--border);
