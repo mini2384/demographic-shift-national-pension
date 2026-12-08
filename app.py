@@ -931,48 +931,139 @@ def build_app_knowledge_context(user_ctx: dict) -> str:
 
 
 def answer_from_app_data(question: str, user_ctx: dict) -> str:
-    """API 키가 없거나 호출 실패 시 앱 원자료·수식을 활용해 답변 생성."""
+    """API 키가 없거나 호출 실패 시 앱 원자료·수식·현재 사용자 입력값을 활용해 자연어 질문에 맞춤 답변 생성."""
+    import re
+
     q = (question or "").strip()
     ql = q.lower()
 
-    # 1) 특정 노령연금 유형 질문
+    cur_age = int(user_ctx.get("current_age") or 28)
+    retire_age = int(user_ctx.get("retirement_age") or 65)
+    gender = str(user_ctx.get("gender") or "전체")
+    if gender not in LIFE_DATA["life_expectancy"]:
+        gender = "전체"
+    target = int(user_ctx.get("target_monthly_living") or 2_500_000)
+    avg_income = int(user_ctx.get("avg_monthly_income") or 3_500_000)
+    nps_months = int(user_ctx.get("nps_months") or 240)
+    ret_rate = float(user_ctx.get("annual_return_rate") or 4.5)
+    inf_rate = float(user_ctx.get("inflation_rate") or 2.0)
+    monthly_add = int(user_ctx.get("custom_monthly_add") or 0)
+    nps_m = int(user_ctx.get("nps_monthly") or 0)
+    irp_m = int(user_ctx.get("irp_monthly") or 0)
+    priv_m = int(user_ctx.get("priv_monthly") or 0)
+    total_m = int(user_ctx.get("total_monthly") or (nps_m + irp_m + priv_m))
+    req_100 = int(user_ctx.get("required_monthly_for_100pct") or 0)
+
+    # 0) 인사 / 감사 / 정체성
+    if any(k in ql for k in ("안녕", "하이", "반가", "헬로", "hello", "hi")) and len(q) <= 18:
+        return (
+            f"안녕하세요! 현재 설정하신 **만 {cur_age}세 · {retire_age}세 은퇴(희망 생활비 {target:,}원)** 기준으로 언제든 분석해 드릴 수 있어요.\n\n"
+            f"연금 상품 비교, 내 결과 요약, 연령대별 준비 전략, 세액공제, 타임라인 그래프 해석 등 궁금한 내용을 편하게 물어보세요!"
+        )
+    if any(k in q for k in ("고마", "감사", "수고", "굿", "좋아", "최고")) and len(q) <= 20:
+        return "도움이 되어 기쁩니다! 다른 조건(은퇴 나이·월 납입액·수익률 등)을 바꿔보시면서 궁금한 점이 생기면 언제든 물어보세요."
+    if any(k in q for k in ("누구", "뭐 하는", "뭐할 수", "기능 뭐", "도움말")):
+        return (
+            f"저는 **국민연금공단({NPS_DATA['latest_period']})**과 **통계청 2024년 생명표** 원자료를 기반으로 답하는 연금 컨설팅 AI예요.\n\n"
+            f"- **내 결과 분석**: 국민·퇴직·개인연금 합계와 부족분/초과분 계산\n"
+            f"- **맞춤 전략**: 20~50대 연령대별 노후 준비, 연금저축 vs IRP 비교\n"
+            f"- **원자료·산식 해설**: 1.29 계수, 8종 노령연금 격차, 기대여명·생존확률, 5.5% 세금·세액공제\n"
+            f"- **화면 기능 안내**: 타임라인 빗금(부족/초과), 실질·명목가치, 자율 프리셋 등"
+        )
+
+    # 1) 특정 노령연금 유형 질문 (8종 세부 매칭)
     for t_name, desc in PENSION_TYPE_DESCRIPTIONS.items():
-        if t_name != "전체 평균" and t_name.replace("노령연금", "") in q and ("유형" in q or "연금" in q or "뭐" in q or "차이" in q or t_name in q):
+        if t_name == "전체 평균":
+            continue
+        short_name = t_name.replace("노령연금", "")
+        if t_name in q or (len(short_name) >= 2 and short_name in q and ("연금" in q or "뭐" in q or "얼마" in q or "설명" in q or "알려" in q or "차이" in q)):
             rec = NPS_DATA["records"].get(t_name)
             if rec:
                 return (
                     f"**{t_name}**은(는) {desc}\n\n"
-                    f"📊 **원자료({NPS_DATA['latest_period']}) 현황**\n"
+                    f"📊 **원자료({NPS_DATA['latest_period']}) 실제 현황**\n"
                     f"- 수급자 수: **{rec['recipients']:,}명** (전체의 {rec['share_pct']}%, 1년 증감 {rec['growth_pct']:+.1f}%)\n"
                     f"- 1인당 월평균 수령액: **{rec['avg_monthly']:,}원**"
                 )
 
-    # 2) 계수 1.29 / 1.2 / 국민연금 계산식 질문
-    if "1.29" in q or "1.2" in q or "계수" in q or "산식" in q or "공식" in q or "a값" in ql or "b값" in ql:
+    # 2) 앱 화면 기능 / 타임라인 빗금 / 그래프 / 사용법 질문
+    if any(k in q for k in ("빗금", "빨간", "파란", "타임라인", "그래프", "차트", "사용법", "어떻게 쓰", "계산 근거", "프리셋", "고갈")):
+        return (
+            f"시뮬레이터 화면의 핵심 시각화와 기능 안내입니다.\n\n"
+            f"- **2번 타임라인 그래프 빗금**: 전체 합계 실선과 희망 생활비(빨간 점선)의 간극입니다. **연한 빨간 빗금**은 생활비 **부족 구간**, **연한 파란 빗금**은 **초과 여유 구간**을 뜻합니다.\n"
+            f"- **ⓘ 계산 근거 버튼**: 국민·퇴직·개인연금 카드 우측 상단을 누르면 적용된 공식·세율·원자료 평균 대비 위치를 바로 확인할 수 있습니다.\n"
+            f"- **빠른 프리셋 & 자율 프리셋**: 상단에서 통계청 기준 20~50대 평균값을 원클릭 적용하거나, 내 설정을 최대 5개까지 저장해 비교할 수 있습니다."
+        )
+
+    # 3) 연금저축 vs IRP vs 연금보험 상품 비교
+    if ("연금저축" in q and ("irp" in ql or "퇴직" in q or "보험" in q)) or any(k in q for k in ("상품 비교", "뭐가 좋", "뭘 먼저", "어디에 넣", "펀드", "연금보험")):
+        return (
+            f"**사적연금 주요 상품 비교**입니다.\n\n"
+            f"- **연금저축펀드(ETF)**: 연 **600만 원** 세액공제 한도, 위험자산 100% 투자 가능, 중도 인출/유연성이 좋아 **20~30대 첫 시작**으로 많이 활용됩니다.\n"
+            f"- **IRP(개인형 퇴직연금)**: 연금저축과 합산해 **연 900만 원**까지 세액공제(단, 위험자산 70% 한도·중도 인출 제한). 세액공제 극대화에 유리합니다.\n"
+            f"- **연금저축보험 / 일반 연금보험**: 공시이율 기반 안정형이며, 일반 연금보험은 **10년 이상 유지 시 이자 비과세** 및 종신 수령이 강점입니다."
+        )
+
+    # 4) 연령대별 맞춤 전략 (20대/30대/40대/50대 또는 일반 준비 방법)
+    if any(k in q for k in ("20대", "30대", "40대", "50대", "사회초년", "어떻게 준비", "노후 준비", "전략", "시작")):
+        if "20대" in q or "사회초년" in q or (cur_age < 30 and not any(x in q for x in ("30대", "40대", "50대"))):
+            return (
+                f"**20대 노후 준비 전략** (통계청 20대 월평균 소득 **271만 원** 기준)\n\n"
+                f"- **시간이 최대 무기**: 65세 은퇴까지 약 40년 복리가 작용하므로 소액(**월 15만 원** 수준)이라도 연금저축펀드로 일찍 시작하는 것이 핵심입니다.\n"
+                f"- **세액공제 활용**: 총급여 5,500만 원 이하라면 납입액의 **16.5%**를 연말정산으로 돌려받아 실질 부담을 줄일 수 있습니다."
+            )
+        if "30대" in q or (30 <= cur_age < 40 and not any(x in q for x in ("20대", "40대", "50대"))):
+            return (
+                f"**30대 직장인 전략** (통계청 30대 월평균 소득 **397만 원** 기준)\n\n"
+                f"- **3층 연금 균형**: 국민연금 가입기간을 꾸준히 유지하면서 연금저축 + IRP로 월 **30만 원 이상** 적립해 세액공제를 챙기세요.\n"
+                f"- **최소 생활비(253만 원) 방어**: 현재 설정({total_m:,}원)으로 부족한 부분을 연금저축·IRP 추가 납입으로 메우는 시뮬레이션을 해보세요."
+            )
+        if "40대" in q or (40 <= cur_age < 50 and not any(x in q for x in ("20대", "30대", "50대"))):
+            return (
+                f"**40대 중년층 전략** (통계청 40대 월평균 소득 **469만 원** 기준)\n\n"
+                f"- **소득 피크기 집중 적립**: 가계금융복지조사 노후 적정 생활비(**월 354만 원**)를 목표로 세액공제 한도(**연 900만 원 = 월 75만 원**)까지 활용을 검토하세요.\n"
+                f"- **은퇴 공백 점검**: 실제 평균 은퇴(63세)와 국민연금 수령(65세) 사이 2년 공백을 IRP·개인연금으로 채우는 설계가 중요합니다."
+            )
+        return (
+            f"**50대 은퇴예정자 전략** (통계청 50대 월평균 소득 **445만 원** 기준)\n\n"
+            f"- **인출 설계와 안정성**: 수익률을 보수적(연 3.5~4%)으로 낮춰 점검하고, 통계청 기대여명(63세 기준 약 23년)에 맞춰 **수령 기간을 20년 이상** 길게 잡아야 80세 이후 소득 절벽을 막을 수 있습니다.\n"
+            f"- 퇴직금(IRP)은 일시금보다 **연금 수령(5.5% 연금소득세)**이 절세에 유리합니다."
+        )
+
+    # 5) 계수 1.29 / 1.2 / 국민연금 계산식 질문
+    if "1.29" in q or "1.2" in q or "계수" in q or "산식" in q or "공식" in q or "a값" in ql or "b값" in ql or "소득대체율" in q:
         return (
             f"우리 앱의 국민연금 계산식은 **2026년 개정 국민연금법 제51조**를 따릅니다.\n\n"
             f"- **공식**: `1.29 × (A + B) × 가입기간 지급률 ÷ 12`\n"
             f"- **계수 1.29**: 2026년부터 소득대체율이 40%→**43%**로 상향되면서 기존 `1.2`에서 변경된 법정 계수입니다.\n"
-            f"- **A값**: 전체 가입자 평균소득월액 **{NPS_A_VALUE_2026:,}원** / **B값**: 본인 세전 평균 소득월액(39만~637만 원 상하한 적용)\n"
-            f"- **수령 방식**: 조기수령 시 연 **-6%**, 연기수령 시 연 **+7.2%**가 적용됩니다."
+            f"- **A값**: 전체 가입자 평균소득월액 **{NPS_A_VALUE_2026:,}원** / **B값**: 현재 입력하신 소득 **{avg_income:,}원**(39만~637만 원 상하한)\n"
+            f"- **현재 설정 가입기간**: **{nps_months}개월({nps_months // 12}년)** 기준이며, 20년 초과 시 1년마다 +5%p씩 늘어납니다."
         )
 
-    # 3) 현재 내 결과 / 부족분 / 얼마 필요 질문
-    if any(k in q for k in ("내 결과", "내 연금", "부족", "얼마", "현재", "시뮬레이션", "충족")):
-        target = int(user_ctx.get("target_monthly_living") or 2_500_000)
-        nps_m = int(user_ctx.get("nps_monthly") or 0)
-        irp_m = int(user_ctx.get("irp_monthly") or 0)
-        priv_m = int(user_ctx.get("priv_monthly") or 0)
-        total_m = nps_m + irp_m + priv_m
+    # 6) 은퇴 시기 / 가입기간 / 수익률 변경 시 영향 질문
+    if any(k in q for k in ("은퇴", "늦추", "당기", "가입기간", "가입월수", "수익률", "복리", "몇 년", "늘리", "줄이")):
+        return (
+            f"조건 변경 시 시뮬레이션에 반영되는 핵심 영향입니다 (현재 **{cur_age}세 → {retire_age}세 은퇴**, 수익률 **연 {ret_rate}%** 기준).\n\n"
+            f"- **은퇴 나이를 늦추면**: 사적연금 **적립·복리 기간**이 늘고 인출 기간은 줄어 월 수령액이 크게 증가합니다. 국민연금도 65세 이후 수령 시 연 **+7.2%**씩 늘어납니다.\n"
+            f"- **국민연금 가입기간({nps_months}개월)**: 20년(240개월) 이후부터는 **1년 추가 납입마다 지급률이 +5%p** 올라갑니다.\n"
+            f"- **예상 수익률({ret_rate}%)**: 1%p만 달라져도 20~30년 장기 복리 효과로 은퇴 시점 적립금이 크게 달라집니다."
+        )
+
+    # 7) 현재 내 결과 / 부족분 / 얼마 필요 질문
+    if any(k in q for k in ("내 결과", "내 연금", "부족", "얼마", "현재", "시뮬레이션", "충족", "모자라", "여유", "목표", "생활비", "필요", "합계", "요약")):
         if total_m > 0:
             gap = max(0, target - total_m)
             pct = round((total_m / target) * 100, 1) if target > 0 else 0
-            status = f"매월 **{gap:,}원**이 부족합니다." if gap > 0 else f"목표 생활비보다 매월 **{total_m - target:,}원** 여유가 있습니다!"
+            if gap > 0:
+                extra_msg = f" 목표 100% 달성을 위해 매월 약 **{req_100:,}원** 수준의 개인연금 추가 납입이 필요합니다." if req_100 > 0 else ""
+                status = f"희망 생활비 대비 매월 **{gap:,}원**이 부족합니다.{extra_msg}"
+            else:
+                status = f"희망 생활비보다 매월 **{total_m - target:,}원** 여유가 있습니다!"
             return (
-                f"현재 화면에 설정된 조건 기준 요약입니다.\n\n"
+                f"현재 화면에 설정된 조건(만 {cur_age}세 · {retire_age}세 은퇴 · 월 추가납입 {monthly_add:,}원) 기준 요약입니다.\n\n"
                 f"- **국민연금(세전)**: 월 **{nps_m:,}원**\n"
                 f"- **퇴직연금(세후)**: 월 **{irp_m:,}원** · **개인연금(세후)**: 월 **{priv_m:,}원**\n"
-                f"- **은퇴 직후 합계**: 월 **{total_m:,}원** (희망 생활비 {target:,}원 대비 **{pct}%**)\n\n"
+                f"- **은퇴 직후 합계**: 월 **{total_m:,}원** (목표 {target:,}원 대비 **{pct}%**)\n\n"
                 f"👉 {status}"
             )
         return (
@@ -980,34 +1071,48 @@ def answer_from_app_data(question: str, user_ctx: dict) -> str:
             f"왼쪽 **1. 나의 노후 조건 입력**에서 나이·생활비({target:,}원)를 확인한 뒤 **`원자료 기반 시뮬레이션 실행`** 버튼을 누르시면 국민·퇴직·개인연금 예상액과 부족분을 바로 분석해 드려요!"
         )
 
-    # 4) 생명표 / 기대여명 / 생존확률 질문
-    if any(k in q for k in ("생명표", "기대여명", "수명", "생존", "종신")):
-        retire_age = int(user_ctx.get("retirement_age") or 65)
-        gender = str(user_ctx.get("gender") or "전체")
-        if gender not in LIFE_DATA["life_expectancy"]:
-            gender = "전체"
-        le = round(LIFE_DATA["life_expectancy"][gender].get(retire_age, 21.71), 1)
+    # 8) 생명표 / 기대여명 / 생존확률 질문 (질문 내 특정 나이 언급 시 해당 나이 조회)
+    if any(k in q for k in ("생명표", "기대여명", "수명", "생존", "종신", "장수", "오래", "몇 살", "몇 세")):
+        age_match = re.search(r"(\d{2,3})\s*세", q)
+        q_age = int(age_match.group(1)) if age_match else retire_age
+        q_age = min(100, max(0, q_age))
+        le = round(LIFE_DATA["life_expectancy"][gender].get(q_age, 21.71), 1)
         sv = LIFE_DATA["survivors"][gender]
-        l_ret = sv.get(retire_age, 91814.0)
-        p90 = round((sv.get(90, 0) / l_ret) * 100, 1) if l_ret > 0 else 0
+        l_base = sv.get(q_age, 91814.0)
+        p80 = round((sv.get(80, 0) / l_base) * 100, 1) if l_base > 0 and q_age < 80 else None
+        p90 = round((sv.get(90, 0) / l_base) * 100, 1) if l_base > 0 and q_age < 90 else None
+        prob_line = ""
+        if p80 is not None and p90 is not None:
+            prob_line = f"- 만 {q_age}세 생존자 중 **80세 생존확률 {p80}%** · **90세 생존확률 {p90}%**\n"
+        elif p90 is not None:
+            prob_line = f"- 만 {q_age}세 생존자 중 **90세 생존확률 {p90}%**\n"
         return (
-            f"**통계청 2024년 생명표** 기준입니다.\n\n"
-            f"- **만 {retire_age}세 ({gender})** 남은 기대여명: **{le}년** (예상 수명 약 **{round(retire_age + le, 1)}세**)\n"
-            f"- 만 {retire_age}세 은퇴자가 **만 90세**까지 생존할 확률: **{p90}%**\n\n"
+            f"**통계청 2024년 생명표** 실측 기준입니다.\n\n"
+            f"- **만 {q_age}세 ({gender})** 남은 기대여명: **{le}년** (예상 수명 약 **{round(q_age + le, 1)}세**)\n"
+            f"{prob_line}\n"
             f"💡 퇴직·개인연금 탭의 `생명표 기대여명 연동`을 켜두시면 이 기대여명에 맞춰 수령기간이 자동 설정됩니다."
         )
 
-    # 5) 세금 / 세액공제 / 퇴직연금 / 개인연금 질문
-    if any(k in q for k in ("세금", "세액공제", "연말정산", "퇴직", "irp", "개인연금", "소득세")) or "tax" in ql:
+    # 9) 세금 / 세액공제 / 퇴직연금 / 개인연금 질문
+    if any(k in q for k in ("세금", "세액공제", "연말정산", "환급", "퇴직", "irp", "개인연금", "소득세", "절세", "5.5", "900")) or "tax" in ql:
+        annual_add = monthly_add * 12
+        eligible = min(annual_add, TAX_CREDIT_LIMIT_WON)
+        refund_low = round(eligible * 0.165)
+        refund_high = round(eligible * 0.132)
+        personal_refund = (
+            f"\n- **현재 월 {monthly_add:,}원 기준**: 연 {annual_add:,}원 납입 시 예상 세금 환급은 연 **{refund_low:,}원**(16.5%) ~ **{refund_high:,}원**(13.2%)입니다."
+            if monthly_add > 0 else ""
+        )
         return (
             f"**세제 및 사적연금(퇴직·개인연금) 적용 기준**입니다.\n\n"
             f"- **세액공제 한도**: 연금저축(최대 600만) + IRP 합산 **연 900만 원(월 75만 원)**\n"
             f"- **환급률**: 총급여 5,500만 원 이하 **16.5%** (최대 연 148.5만 원) / 초과 **13.2%** (최대 연 118.8만 원)\n"
             f"- **인출 시 세금**: 연금소득세 **5.5%**를 차감(`× 94.5%`)해 세후 실수령액으로 계산하며, 인출기 운용이율은 보수적 공시이율 **연 2.5%**를 적용합니다."
+            f"{personal_refund}"
         )
 
-    # 5-2) 조기수령 vs 연기수령 질문
-    if "조기" in q or "연기" in q:
+    # 10) 조기수령 vs 연기수령 질문
+    if "조기" in q or "연기" in q or "미리" in q or "늦게" in q:
         early_rec = NPS_DATA["records"]["조기노령연금"]
         full_rec = NPS_DATA["records"]["완전노령연금"]
         return (
@@ -1016,16 +1121,16 @@ def answer_from_app_data(question: str, user_ctx: dict) -> str:
             f"- **연기수령**: 1~5년 늦춰 받는 대신 **1년당 연 7.2%(최대 +36%)**가 가산되어 수령액이 늘어납니다."
         )
 
-    # 5-3) 실질가치 vs 명목가치 질문
-    if "실질" in q or "명목" in q or "물가" in q:
+    # 11) 실질가치 vs 명목가치 / 물가 질문
+    if "실질" in q or "명목" in q or "물가" in q or "인플레" in q or "구매력" in q:
         return (
-            f"**실질가치 vs 명목가치** 차이입니다.\n\n"
+            f"**실질가치 vs 명목가치** 차이입니다 (현재 물가상승률 가정 **연 {inf_rate}%**).\n\n"
             f"- **실질가치(기본값)**: 물가상승률을 할인해 **오늘의 구매력** 기준으로 환산한 금액입니다. 미래 화폐가치를 과대평가하지 않기 위해 기본으로 사용합니다.\n"
             f"- **명목가치**: 은퇴 시점에 통장에 찍히는 미래 화폐 액면가 그대로의 금액입니다. 상단 토글로 언제든 전환해 비교하실 수 있습니다."
         )
 
-    # 6) 8개 노령연금 유형 전체 요약 / 인구구조 / 원자료 출처
-    if any(k in q for k in ("8개", "8종", "종류", "유형", "원자료", "인구", "고령", "출처")):
+    # 12) 8개 노령연금 유형 전체 요약 / 인구구조 / 원자료 출처
+    if any(k in q for k in ("8개", "8종", "종류", "유형", "원자료", "인구", "고령", "출처", "통계")):
         full_rec = NPS_DATA["records"]["완전노령연금"]
         red_rec = NPS_DATA["records"]["감액노령연금"]
         early_rec = NPS_DATA["records"]["조기노령연금"]
@@ -1035,18 +1140,22 @@ def answer_from_app_data(question: str, user_ctx: dict) -> str:
             f"- **완전노령연금(20년+)**: 월평균 **{full_rec['avg_monthly']:,}원** ({full_rec['share_pct']}%)\n"
             f"- **감액노령연금(10~19년)**: 월평균 **{red_rec['avg_monthly']:,}원** ({red_rec['share_pct']}%)\n"
             f"- **조기노령연금**: 월평균 **{early_rec['avg_monthly']:,}원** ({early_rec['share_pct']}%)\n\n"
-            f"우측 상단 `☰ 메뉴 → 02 원자료 인사이트`에서 전체 8종과 12개월 추이를 자세히 보실 수 있어요!"
+            f"우측 상단 `☰ 메뉴 → 02 원자료 인사이트`에서 전체 8종과 생명표 분석을 자세히 보실 수 있어요!"
         )
 
-    # 7) 기본 안내 응답
+    # 13) 기본 맥락 기반 응답 (질문을 인식 못 했을 때도 현재 사용자 설정과 함께 안내)
+    summary_line = (
+        f"현재 설정(만 {cur_age}세 · {retire_age}세 은퇴) 기준 예상 합산 월 수령액은 **{total_m:,}원**(목표 {target:,}원)입니다."
+        if total_m > 0
+        else f"현재 **만 {cur_age}세 · {retire_age}세 은퇴 · 희망 생활비 {target:,}원**이 입력되어 있습니다."
+    )
     return (
-        f"안녕하세요! 저는 **{NPS_DATA['latest_period']} 국민연금 원자료**와 **통계청 2024년 생명표**를 학습한 연금 도우미 AI예요.\n\n"
-        f"이런 질문들을 해보세요:\n"
-        f"- **내 현재 연금 결과·부족분** 요약해줘\n"
-        f"- **계수 1.29**와 국민연금 계산식이 뭐야?\n"
-        f"- **완전·감액·조기노령연금** 실제 평균과 차이가 뭐야?\n"
-        f"- **65세 기대여명**과 90세 생존확률 알려줘\n"
-        f"- **세액공제 900만 원**과 연금소득세 5.5% 설명해줘"
+        f"입력하신 **“{q[:30]}{'...' if len(q) > 30 else ''}”**에 대해 정확히 매칭되는 세부 항목을 찾지 못해 핵심 안내를 드려요.\n\n"
+        f"📌 {summary_line}\n\n"
+        f"아래처럼 물어보시면 바로 원자료와 계산식으로 답해드릴 수 있어요:\n"
+        f"- **“내 현재 연금 결과·부족분 요약해줘”** / **“30대 노후 준비 어떻게 해야 해?”**\n"
+        f"- **“연금저축이랑 IRP 차이가 뭐야?”** / **“타임라인 빨간 빗금이 무슨 뜻이야?”**\n"
+        f"- **“계수 1.29 공식 설명해줘”** / **“65세 기대여명과 90세 생존확률 알려줘”**"
     )
 
 

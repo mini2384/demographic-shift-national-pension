@@ -2897,17 +2897,26 @@ downloadBtn.addEventListener("click", () => {
       privM = sc.priv_only_real || 0;
       totalM = (npsF.retireAge < npsF.npsStartAge ? 0 : npsF.npsMonthly) + irpM + privM;
     }
+    const extra = getExtraAssetConfig();
     return {
       current_age: parseNumberInput(document.getElementById("current_age")?.value) || 28,
       retirement_age: npsF.retireAge,
       gender: document.getElementById("gender")?.value || "전체",
       target_monthly_living: parseNumberInput(document.getElementById("target_monthly_living")?.value) || 2500000,
+      avg_monthly_income: parseNumberInput(document.getElementById("avg_monthly_income")?.value) || 3500000,
+      nps_months: npsF.npsMonths,
+      annual_return_rate: Number(document.getElementById("annual_return_rate")?.value) || 4.5,
+      inflation_rate: Number(document.getElementById("inflation_rate")?.value) || 2.0,
+      custom_monthly_add: getPrivateMonthlyAdd(),
+      private_payout_years: extra.privYears,
+      irp_payout_years: extra.irpYears,
       nps_calc_mode: npsCalcMode,
       pension_type: npsF.selectedType,
       nps_monthly: npsF.npsMonthly,
       irp_monthly: irpM,
       priv_monthly: privM,
       total_monthly: totalM,
+      required_monthly_for_100pct: latestResult?.core_metrics?.required_monthly_for_100pct || 0,
     };
   };
 
