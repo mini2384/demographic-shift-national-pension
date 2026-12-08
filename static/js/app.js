@@ -2597,6 +2597,13 @@ downloadBtn.addEventListener("click", () => {
     }, 360);
   };
 
+  const replayReveal = (el) => {
+    if (!el) return;
+    el.classList.remove("is-revealing");
+    void el.offsetWidth;
+    el.classList.add("is-revealing");
+  };
+
   const switchPage = (pageKey) => {
     if (!pages[pageKey]) return;
     Object.entries(pages).forEach(([key, el]) => {
@@ -2607,6 +2614,12 @@ downloadBtn.addEventListener("click", () => {
     });
     if (pageKey === "insights") {
       renderDemographicInsights(latestResult || { demographic_insights: window.INITIAL_INSIGHTS });
+      replayReveal(pages.insights);
+    } else if (pageKey === "simulator") {
+      replayReveal(pages.simulator);
+      if (resultsArea && !resultsArea.classList.contains("hidden")) {
+        replayReveal(resultsArea);
+      }
     }
     closeDrawer();
   };
