@@ -766,9 +766,9 @@ def build_fallback_report(sim_result: dict) -> str:
 def generate_ai_report(sim_result: dict) -> tuple[str, str]:
     """계산된 수치를 바탕으로 Gemini API에 맞춤형 해석 리포트 요청."""
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
-    model_name = os.getenv("GEMINI_MODEL", "gemini-3.8-flash").strip() or "gemini-3.8-flash"
+    model_name = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip() or "gemini-3.5-flash-lite"
     if model_name == "gemini-2.5-flash":
-        model_name = "gemini-3.8-flash"
+        model_name = "gemini-3.5-flash-lite"
 
     if not api_key or api_key == "your_gemini_api_key_here":
         logger.info("GEMINI_API_KEY가 설정되지 않아 계산 기반 기본 해석 리포트를 사용합니다.")
@@ -1170,7 +1170,9 @@ def chat():
         return jsonify({"ok": False, "error": "질문 내용을 입력해 주세요."}), 400
 
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
-    model_name = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip() or "gemini-2.5-flash"
+    model_name = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip() or "gemini-3.5-flash-lite"
+    if model_name == "gemini-2.5-flash":
+        model_name = "gemini-3.5-flash-lite"
 
     if api_key and api_key != "your_gemini_api_key_here":
         try:
