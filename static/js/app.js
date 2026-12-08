@@ -208,6 +208,13 @@ document.addEventListener("keydown", (e) => {
 });
 
 // ⓘ 계산 근거 팝오버 토글 (3대 연금 카드 + 3번 가이드)
+function setFormulaParentOpenState(el, isOpen) {
+  if (!el) return;
+  el.closest(".pillar-card")?.classList.toggle("is-formula-open", isOpen);
+  el.closest(".pension-overview-wrap")?.classList.toggle("is-formula-open", isOpen);
+  el.closest(".guide-card-section")?.classList.toggle("is-formula-open", isOpen);
+}
+
 function closeAllFormulaPopovers(exceptPanelId = null) {
   document.querySelectorAll(".formula-toggle-btn").forEach((b) => {
     const tid = b.dataset.ftarget;
@@ -218,6 +225,7 @@ function closeAllFormulaPopovers(exceptPanelId = null) {
     b.setAttribute("aria-expanded", "false");
     const base = b.textContent.replace(/[▾▴]/g, "").trim();
     b.textContent = `${base} ▾`;
+    setFormulaParentOpenState(b, false);
   });
 }
 
@@ -234,6 +242,7 @@ document.addEventListener("click", (e) => {
     btn.setAttribute("aria-expanded", willOpen ? "true" : "false");
     const baseText = btn.textContent.replace(/[▾▴]/g, "").trim();
     btn.textContent = `${baseText} ${willOpen ? "▴" : "▾"}`;
+    setFormulaParentOpenState(btn, willOpen);
     return;
   }
   if (!e.target.closest(".formula-detail-box")) {

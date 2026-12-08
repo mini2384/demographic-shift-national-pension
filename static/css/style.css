@@ -2284,7 +2284,7 @@ th {
   left: 0;
   width: max(100%, 290px);
   max-width: min(360px, 88vw);
-  z-index: 50;
+  z-index: 999;
   margin-top: 0;
   padding: 12px 14px;
   border-radius: 12px;
@@ -4847,4 +4847,35 @@ body.auth-locked > *:not(#auth-gate) {
   #page-insights.is-revealing * {
     animation: none !important;
   }
+}
+
+
+/* ============================================================================
+ * 계산 근거 팝오버 최상단 레이어 보장 (카드/애니메이션 스태킹 컨텍스트 위로 표시)
+ * ========================================================================== */
+#results-area > .pension-overview-wrap {
+  position: relative;
+  z-index: 20;
+}
+
+#results-area > .timeline-card {
+  position: relative;
+  z-index: 10;
+}
+
+#results-area > .guide-card-section {
+  position: relative;
+  z-index: 8;
+}
+
+#results-area > .verification-card {
+  position: relative;
+  z-index: 5;
+}
+
+.pension-overview-wrap.is-formula-open,
+.guide-card-section.is-formula-open,
+.pillar-card.is-formula-open {
+  position: relative;
+  z-index: 400 !important;
 }
