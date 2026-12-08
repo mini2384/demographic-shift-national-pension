@@ -2115,7 +2115,9 @@ function renderResults(res) {
   renderVerification(res.verification);
 
   emptyState.classList.add("hidden");
-  resultsArea.classList.remove("hidden");
+  resultsArea.classList.remove("hidden", "is-revealing");
+  void resultsArea.offsetWidth;
+  resultsArea.classList.add("is-revealing");
 }
 
 let manualSubmitClicked = false;
