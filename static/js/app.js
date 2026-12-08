@@ -2466,16 +2466,16 @@ downloadBtn.addEventListener("click", () => {
 // 초기 화면 인터랙티브 인구 피라미드 (1990 ~ 2050 변화 시각화)
 // ---------------------------------------------------------------------------
 (function initDemographicPyramid() {
-  const svgBase = document.getElementById("pyramid-svg-1990");
   const svgDyn = document.getElementById("pyramid-svg-dynamic");
   const slider = document.getElementById("pyramid-year-slider");
-  if (!svgBase || !svgDyn || !slider) return;
+  if (!svgDyn || !slider) return;
 
   const series = Array.isArray(window.LIFE_PYRAMID_SERIES) && window.LIFE_PYRAMID_SERIES.length
     ? [...window.LIFE_PYRAMID_SERIES].sort((a, b) => a.year - b.year)
     : [];
   if (!series.length) return;
 
+  const AGE_BANDS = ["0~9세", "10대", "20대", "30대", "40대", "50대", "60대", "70대", "80대", "90세+"];
   const baseSnap = series[0];
   const latestSnap = series[series.length - 1];
   slider.min = String(baseSnap.year);
@@ -2511,45 +2511,59 @@ downloadBtn.addEventListener("click", () => {
     };
   };
 
-  const renderPyramidSvg = (svgEl, snap, isHighlightMode) => {
-    const W = 220;
-    const H = 170;
+  const renderPyramidSvg = (svgEl, snap) => {
+    const W = 560;
+    const H = 236;
     const cx = W / 2;
-    const maxBarW = 88;
-    const rowH = 13.5;
-    const topPad = 10;
-    const maxVal = 105; // 정지인구 Lx 10세 구간 100% 기준
+    const centerGap = 24;
+    const maxBarW = 196;
+    const rowH = 16;
+    const topPad = 24;
+    const maxVal = 100;
+
+    const header = `
+      <text x="${cx - centerGap - 6}" y="14" text-anchor="end" font-size="11" font-weight="700" fill="#3b82f6">◀ 남자 정지인구 (%)</text>
+      <text x="${cx}" y="14" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--muted)">연령대</text>
+      <text x="${cx + centerGap + 6}" y="14" text-anchor="start" font-size="11" font-weight="700" fill="#fb7185">여자 정지인구 (%) ▶</text>
+    `;
 
     const bars = snap.male
       .map((_, idx) => {
-        const revIdx = snap.male.length - 1 - idx; // 위쪽이 고령층(90+), 아래쪽이 유소년(0~9)
-        const y = topPad + idx * (rowH + 1.8);
-        const wMale = Math.max(3, (snap.male[revIdx] / maxVal) * maxBarW);
-        const wFemale = Math.max(3, (snap.female[revIdx] / maxVal) * maxBarW);
+        const revIdx = snap.male.length - 1 - idx; // 위쪽이 고령층(90세+), 아래쪽이 0~9세
+        const y = topPad + idx * (rowH + 4.5);
+        const mVal = snap.male[revIdx];
+        const fVal = snap.female[revIdx];
+        const wMale = Math.max(4, Math.min(maxBarW, (mVal / maxVal) * maxBarW));
+        const wFemale = Math.max(4, Math.min(maxBarW, (fVal / maxVal) * maxBarW));
         const isSenior = revIdx >= 7; // 70대 이상 강조
-        const leftColor = isHighlightMode
-          ? (isSenior ? "#38bdf8" : "#4f86f7")
-          : "#5b8def";
-        const rightColor = isHighlightMode
-          ? (revIdx >= 6 ? "#fb7185" : "#60a5fa")
-          : "#7c9ef2";
+        const isMidOld = revIdx === 6; // 60대
+        const leftColor = isSenior ? "#0ea5e9" : (isMidOld ? "#3b82f6" : "#60a5fa");
+        const rightColor = isSenior ? "#f43f5e" : (isMidOld ? "#fb7185" : "#fda4af");
+
+        const maleX = cx - centerGap - wMale;
+        const femX = cx + centerGap;
 
         return `
-          <rect x="${(cx - wMale - 1).toFixed(1)}" y="${y.toFixed(1)}" width="${wMale.toFixed(1)}" height="${rowH}" rx="2" fill="${leftColor}" opacity="0.92" />
-          <rect x="${(cx + 1).toFixed(1)}" y="${y.toFixed(1)}" width="${wFemale.toFixed(1)}" height="${rowH}" rx="2" fill="${rightColor}" opacity="0.92" />
+          <rect x="${maleX.toFixed(1)}" y="${y.toFixed(1)}" width="${wMale.toFixed(1)}" height="${rowH}" rx="4" fill="${leftColor}" opacity="${isSenior ? "0.96" : "0.84"}" />
+          <text x="${(maleX - 5).toFixed(1)}" y="${(y + 12).toFixed(1)}" text-anchor="end" font-size="10" font-weight="${isSenior ? "800" : "600"}" fill="var(--text)">${mVal.toFixed(1)}%</text>
+          <text x="${cx}" y="${(y + 12).toFixed(1)}" text-anchor="middle" font-size="10.5" font-weight="${isSenior ? "800" : "700"}" fill="${isSenior ? "var(--text)" : "var(--muted)"}">${AGE_BANDS[revIdx]}</text>
+          <rect x="${femX.toFixed(1)}" y="${y.toFixed(1)}" width="${wFemale.toFixed(1)}" height="${rowH}" rx="4" fill="${rightColor}" opacity="${isSenior ? "0.96" : "0.84"}" />
+          <text x="${(femX + wFemale + 5).toFixed(1)}" y="${(y + 12).toFixed(1)}" text-anchor="start" font-size="10" font-weight="${isSenior ? "800" : "600"}" fill="var(--text)">${fVal.toFixed(1)}%</text>
         `;
       })
       .join("");
 
     svgEl.innerHTML = `
-      <line x1="${cx}" y1="6" x2="${cx}" y2="${H - 6}" stroke="var(--border)" stroke-width="1" />
+      ${header}
+      <line x1="${cx - centerGap}" y1="20" x2="${cx - centerGap}" y2="${H - 6}" stroke="var(--border)" stroke-width="1" />
+      <line x1="${cx + centerGap}" y1="20" x2="${cx + centerGap}" y2="${H - 6}" stroke="var(--border)" stroke-width="1" />
       ${bars}
     `;
   };
 
   const updateDynamicYear = (year) => {
     const snap = getLifeSnapshot(year);
-    renderPyramidSvg(svgDyn, snap, snap.year >= 2020);
+    renderPyramidSvg(svgDyn, snap);
 
     const tag = snap.isExact ? "실측" : "구간 보간";
     const titleEl = document.getElementById("pyr-dynamic-title");
@@ -2559,7 +2573,7 @@ downloadBtn.addEventListener("click", () => {
     const kpiE65 = document.getElementById("pyr-kpi-support");
 
     if (titleEl) titleEl.textContent = `${snap.year}년 생명표 (${snap.year === latestSnap.year ? "최신 실측" : tag})`;
-    if (capEl) capEl.textContent = `${snap.year}년 ${tag} · 기대여명 ${snap.e0.toFixed(1)}세`;
+    if (capEl) capEl.textContent = `${snap.year}년 ${tag} · 기대여명 ${snap.e0.toFixed(1)}세 (80세 생존 ${snap.surv80_pct.toFixed(1)}%)`;
     if (pillEl) pillEl.textContent = `${snap.year}년 ${tag}`;
     if (kpiE0) kpiE0.textContent = `${snap.e0.toFixed(1)}세`;
     if (kpiE65) kpiE65.textContent = `${snap.e65.toFixed(1)}년 (${snap.surv80_pct.toFixed(1)}%)`;
@@ -2569,10 +2583,6 @@ downloadBtn.addEventListener("click", () => {
     });
   };
 
-  const baseCap = document.getElementById("pyr-base-caption");
-  if (baseCap) baseCap.textContent = `${baseSnap.year}년 실측 · 기대여명 ${baseSnap.e0.toFixed(1)}세`;
-
-  renderPyramidSvg(svgBase, baseSnap, false);
   updateDynamicYear(slider.value);
 
   slider.addEventListener("input", () => updateDynamicYear(slider.value));

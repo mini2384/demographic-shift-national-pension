@@ -3369,6 +3369,19 @@ body.intro-active {
   gap: 12px;
 }
 
+.pyramid-compare-grid.is-single {
+  grid-template-columns: 1fr;
+}
+
+.pyramid-box.is-wide {
+  width: 100%;
+  padding: 14px 16px;
+}
+
+.pyramid-box.is-wide .pyramid-svg {
+  max-width: 100%;
+}
+
 @media (max-width: 640px) {
   .pyramid-compare-grid {
     grid-template-columns: 1fr;
