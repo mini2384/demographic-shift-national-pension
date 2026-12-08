@@ -2209,9 +2209,9 @@ th {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 2px;
-  padding: 10px 11px;
-  border-radius: 10px;
+  gap: 3px;
+  padding: 12px;
+  border-radius: 12px;
   border: 1.5px solid var(--border);
   background: var(--surface-alt);
   color: var(--text);
@@ -2230,10 +2230,19 @@ th {
   box-shadow: 0 3px 10px rgba(26, 75, 140, 0.14);
 }
 
-.persona-emoji {
-  font-size: 1.1rem;
-  line-height: 1;
-  margin-bottom: 2px;
+.persona-icon-img {
+  width: 52px;
+  height: 52px;
+  border-radius: 12px;
+  object-fit: cover;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.08);
+  margin-bottom: 4px;
+  transition: transform 0.18s ease;
+}
+
+.persona-btn:hover .persona-icon-img {
+  transform: scale(1.06);
 }
 
 .persona-btn strong {
