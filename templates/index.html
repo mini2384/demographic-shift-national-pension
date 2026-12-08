@@ -629,57 +629,58 @@
         <section class="card pyramid-showcase-card" aria-label="초고령사회 변해가는 인구 구조">
           <div class="pyramid-head">
             <div>
-              <span class="pyramid-kicker">DEMOGRAPHIC SHIFT</span>
-              <h3>“초고령사회, 변해가는 인구 구조”</h3>
+              <span class="pyramid-kicker">LIFE TABLE · LONGEVITY SHIFT</span>
+              <h3>“기대수명 연장에 따른 연령별 생존 구조 변화”</h3>
             </div>
-            <span id="pyr-year-pill" class="pyramid-year-pill">2050년 예상</span>
+            <span id="pyr-year-pill" class="pyramid-year-pill">2024년 실측</span>
           </div>
           <p class="pyramid-lead">
-            출산율 저하와 기대수명 연장으로 우리 사회의 인구 피라미드가 빠르게 <strong>역삼각형(항아리)</strong> 모양으로 변하고 있습니다. 이는 미래 세대의 부양 부담이 심화됨을 의미합니다.
+            통계청 생명표(2004~2024년) 실측 자료를 보면, 기대수명 연장으로 <strong>65세·80세 이상 고령층의 정지인구(Lₓ)</strong> 막대가 위쪽으로 뚜렷하게 두꺼워지고 있습니다.
           </p>
 
           <div class="pyramid-compare-grid">
             <div class="pyramid-box">
               <div class="pyramid-box-title">
                 <span class="pyr-icon up">↗</span>
-                <strong>1990년 인구 구조 (피라미드형)</strong>
+                <strong>2004년 생명표 (과거 기준)</strong>
               </div>
-              <svg id="pyramid-svg-1990" class="pyramid-svg" viewBox="0 0 220 170" role="img" aria-label="1990년 피라미드형 인구 구조"></svg>
-              <span class="pyramid-sub-caption">과거 (1990년 · 65세+ 5.1%)</span>
+              <svg id="pyramid-svg-1990" class="pyramid-svg" viewBox="0 0 220 170" role="img" aria-label="2004년 생명표 연령별 정지인구 구조"></svg>
+              <span id="pyr-base-caption" class="pyramid-sub-caption">2004년 실측 · 기대여명 77.8세</span>
             </div>
 
             <div class="pyramid-box is-highlight">
               <div class="pyramid-box-title">
                 <span class="pyr-icon warn">▲</span>
-                <strong id="pyr-dynamic-title">2050년 인구 구조 (역삼각형·항아리형)</strong>
+                <strong id="pyr-dynamic-title">2024년 생명표 (최신 실측)</strong>
               </div>
-              <svg id="pyramid-svg-dynamic" class="pyramid-svg" viewBox="0 0 220 170" role="img" aria-label="연도별 변화 인구 구조"></svg>
-              <span id="pyr-dynamic-caption" class="pyramid-sub-caption">미래 (2050년 예상 · 65세+ 40.1%)</span>
+              <svg id="pyramid-svg-dynamic" class="pyramid-svg" viewBox="0 0 220 170" role="img" aria-label="연도별 생명표 정지인구 구조"></svg>
+              <span id="pyr-dynamic-caption" class="pyramid-sub-caption">2024년 실측 · 기대여명 83.7세</span>
             </div>
           </div>
 
           <div class="pyramid-slider-wrap">
             <div class="pyramid-slider-top">
-              <span class="pyramid-slider-label">연도별 인구구조 변화 탐색</span>
+              <span class="pyramid-slider-label">생명표 연도별 생존 구조 탐색 (좌: 남자 · 우: 여자)</span>
               <div class="pyramid-quick-years" role="group" aria-label="기준 연도 빠른 선택">
-                <button type="button" class="pyr-year-btn" data-year="1990">1990년</button>
-                <button type="button" class="pyr-year-btn" data-year="2025">2025년 현재</button>
-                <button type="button" class="pyr-year-btn active" data-year="2050">2050년 예상</button>
+                <button type="button" class="pyr-year-btn" data-year="2004">2004년</button>
+                <button type="button" class="pyr-year-btn" data-year="2014">2014년</button>
+                <button type="button" class="pyr-year-btn" data-year="2020">2020년</button>
+                <button type="button" class="pyr-year-btn active" data-year="2024">2024년 최신</button>
               </div>
             </div>
-            <input type="range" id="pyramid-year-slider" class="living-dial" min="1990" max="2050" step="5" value="2050" aria-label="인구 구조 연도 슬라이더" />
+            <input type="range" id="pyramid-year-slider" class="living-dial" min="2004" max="2024" step="1" value="2024" aria-label="생명표 연도 슬라이더" />
             <div class="pyramid-kpis">
               <div class="pyr-kpi-item">
-                <span>65세 이상 고령인구 비중</span>
-                <strong id="pyr-kpi-elderly">40.1%</strong>
+                <span>0세 기대여명 (e₀)</span>
+                <strong id="pyr-kpi-elderly">83.7세</strong>
               </div>
               <div class="pyr-kpi-item">
-                <span>생산연령(15~64세) 100명당 부양 노인</span>
-                <strong id="pyr-kpi-support">77.3명</strong>
+                <span>65세 기대여명 (e₆₅ · 80세 생존율)</span>
+                <strong id="pyr-kpi-support">21.7년 (73.3%)</strong>
               </div>
             </div>
           </div>
-          <small class="pyramid-footnote">* 위 데이터는 통계청 장래인구추계 연령별 인구 구조 추이를 재구성한 시각화입니다.</small>
+          <small class="pyramid-footnote">* 위 그래프는 통계청 생명표(101_DT_1B42_Y)의 연도별·성별 정지인구(Lₓ) 및 기대여명(e₀, e₆₅) 실측 데이터를 직접 연동한 시각화입니다.</small>
         </section>
 
         <!-- 3. 앱 이용 가이드 카드 -->
@@ -1100,6 +1101,7 @@
   <script>
     window.LIFE_EXPECTANCY_TABLE = {{ life_expectancy_table | tojson }};
     window.LIFE_SURVIVORS_TABLE = {{ life_survivors_table | tojson }};
+    window.LIFE_PYRAMID_SERIES = {{ life_pyramid_series | tojson }};
     window.INITIAL_INSIGHTS = {{ initial_insights | tojson }};
   </script>
   <script src="{{ url_for('static', filename='js/app.js') }}"></script>

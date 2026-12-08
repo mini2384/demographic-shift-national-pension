@@ -187,7 +187,7 @@ def load_nps_summary() -> dict:
 
 
 def load_life_table_summary() -> dict:
-    """통계청 생명표 CSV(2024년 기준)에서 연령별 기대여명 및 생존자 수 로드."""
+    """통계청 생명표 CSV(2004~2024년)에서 연령별 기대여명, 생존자 수 및 연도별 정지인구 시계열 로드."""
     df = pd.read_csv(LIFE_TABLE_CSV_PATH, encoding="utf-8-sig")
     df["연령별"] = df["연령별"].astype(str).str.strip()
     df["항목"] = df["항목"].astype(str).str.strip()
@@ -217,10 +217,51 @@ def load_life_table_summary() -> dict:
             if pd.notna(row["val_2024"])
         }
 
+    # 연도별 생명표 피라미드 시계열 (정지인구 Lx 10세 구간별 남자/여자 + e0, e65, 80세 생존확률)
+    year_cols = []
+    for col in df.columns:
+        col_s = str(col).strip()
+        if col_s.endswith("년") and col_s[:-1].strip().isdigit():
+            year_cols.append((int(col_s[:-1].strip()), col))
+    year_cols.sort(key=lambda x: x[0])
+
+    pyramid_series = []
+    for yr_num, yr_col in year_cols:
+        yr_vals = pd.to_numeric(df[yr_col], errors="coerce")
+        df_yr = df.assign(_v=yr_vals)
+
+        e0_row = df_yr[(df_yr["항목"] == "기대여명(전체)[년]") & (df_yr["age_num"] == 0)]["_v"]
+        e65_row = df_yr[(df_yr["항목"] == "기대여명(전체)[년]") & (df_yr["age_num"] == 65)]["_v"]
+        s80_row = df_yr[(df_yr["항목"] == "생존자(전체)") & (df_yr["age_num"] == 80)]["_v"]
+
+        e0 = round(float(e0_row.iloc[0]), 1) if len(e0_row) and pd.notna(e0_row.iloc[0]) else 0.0
+        e65 = round(float(e65_row.iloc[0]), 1) if len(e65_row) and pd.notna(e65_row.iloc[0]) else 0.0
+        surv80_pct = round(float(s80_row.iloc[0]) / 1000.0, 1) if len(s80_row) and pd.notna(s80_row.iloc[0]) else 0.0
+
+        male_bands = []
+        female_bands = []
+        for start_age in range(0, 100, 10):
+            end_age = start_age + 9 if start_age < 90 else 100
+            m_sum = df_yr[(df_yr["항목"] == "정지인구(남자)") & (df_yr["age_num"].between(start_age, end_age))]["_v"].sum()
+            f_sum = df_yr[(df_yr["항목"] == "정지인구(여자)") & (df_yr["age_num"].between(start_age, end_age))]["_v"].sum()
+            # 10세 구간 기준 100만 인년(10 * 100,000) 대비 % (실제 생존 유지 비율)
+            male_bands.append(round(float(m_sum) / 10000.0, 1))
+            female_bands.append(round(float(f_sum) / 10000.0, 1))
+
+        pyramid_series.append({
+            "year": yr_num,
+            "e0": e0,
+            "e65": e65,
+            "surv80_pct": surv80_pct,
+            "male": male_bands,
+            "female": female_bands,
+        })
+
     return {
         "source": "통계청 생명표 (2024년 기준)",
         "life_expectancy": life_expectancy,
         "survivors": survivors,
+        "pyramid_series": pyramid_series,
     }
 
 
@@ -811,6 +852,7 @@ def index():
         pension_types=pension_types,
         life_expectancy_table=LIFE_DATA["life_expectancy"],
         life_survivors_table=LIFE_DATA["survivors"],
+        life_pyramid_series=LIFE_DATA["pyramid_series"],
         initial_insights=initial_insights,
         nps_meta={
             "source": NPS_DATA["source"],

@@ -2466,60 +2466,77 @@ downloadBtn.addEventListener("click", () => {
 // 초기 화면 인터랙티브 인구 피라미드 (1990 ~ 2050 변화 시각화)
 // ---------------------------------------------------------------------------
 (function initDemographicPyramid() {
-  const svg1990 = document.getElementById("pyramid-svg-1990");
+  const svgBase = document.getElementById("pyramid-svg-1990");
   const svgDyn = document.getElementById("pyramid-svg-dynamic");
   const slider = document.getElementById("pyramid-year-slider");
-  if (!svg1990 || !svgDyn || !slider) return;
+  if (!svgBase || !svgDyn || !slider) return;
 
-  // 연령대별 비중 (0~9세부터 90세 이상까지 10개 구간, % 근사)
-  const COHORTS_1990 = [16.2, 19.5, 20.8, 17.6, 10.8, 7.2, 4.4, 2.3, 1.0, 0.2];
-  const COHORTS_2025 = [5.8, 8.6, 11.4, 12.6, 15.2, 16.8, 14.5, 8.9, 4.7, 1.5];
-  const COHORTS_2050 = [4.2, 4.9, 6.2, 7.6, 10.2, 13.8, 16.4, 16.2, 13.4, 7.1];
+  const series = Array.isArray(window.LIFE_PYRAMID_SERIES) && window.LIFE_PYRAMID_SERIES.length
+    ? [...window.LIFE_PYRAMID_SERIES].sort((a, b) => a.year - b.year)
+    : [];
+  if (!series.length) return;
 
-  const getInterpolated = (year) => {
-    const y = Math.min(2050, Math.max(1990, Number(year) || 2050));
-    let arr;
-    let elderlyPct;
-    let supportRatio;
-    if (y <= 2025) {
-      const t = (y - 1990) / (2025 - 1990);
-      arr = COHORTS_1990.map((v, i) => v + (COHORTS_2025[i] - v) * t);
-      elderlyPct = 5.1 + (20.3 - 5.1) * t;
-      supportRatio = 7.4 + (29.3 - 7.4) * t;
-    } else {
-      const t = (y - 2025) / (2050 - 2025);
-      arr = COHORTS_2025.map((v, i) => v + (COHORTS_2050[i] - v) * t);
-      elderlyPct = 20.3 + (40.1 - 20.3) * t;
-      supportRatio = 29.3 + (77.3 - 29.3) * t;
+  const baseSnap = series[0];
+  const latestSnap = series[series.length - 1];
+  slider.min = String(baseSnap.year);
+  slider.max = String(latestSnap.year);
+  slider.value = String(latestSnap.year);
+
+  const getLifeSnapshot = (year) => {
+    const y = Math.min(latestSnap.year, Math.max(baseSnap.year, Number(year) || latestSnap.year));
+    const exact = series.find((s) => s.year === y);
+    if (exact) {
+      return { ...exact, isExact: true };
     }
-    return { year: y, arr, elderlyPct, supportRatio };
+    let prev = baseSnap;
+    let next = latestSnap;
+    for (let i = 0; i < series.length - 1; i += 1) {
+      if (y >= series[i].year && y <= series[i + 1].year) {
+        prev = series[i];
+        next = series[i + 1];
+        break;
+      }
+    }
+    const span = Math.max(1, next.year - prev.year);
+    const t = (y - prev.year) / span;
+    const lerp = (a, b) => a + (b - a) * t;
+    return {
+      year: y,
+      e0: Number(lerp(prev.e0, next.e0).toFixed(1)),
+      e65: Number(lerp(prev.e65, next.e65).toFixed(1)),
+      surv80_pct: Number(lerp(prev.surv80_pct, next.surv80_pct).toFixed(1)),
+      male: prev.male.map((v, idx) => Number(lerp(v, next.male[idx]).toFixed(1))),
+      female: prev.female.map((v, idx) => Number(lerp(v, next.female[idx]).toFixed(1))),
+      isExact: false,
+    };
   };
 
-  const renderPyramidSvg = (svgEl, cohorts, isHighlightMode) => {
+  const renderPyramidSvg = (svgEl, snap, isHighlightMode) => {
     const W = 220;
     const H = 170;
     const cx = W / 2;
-    const maxBarW = 86;
+    const maxBarW = 88;
     const rowH = 13.5;
     const topPad = 10;
-    const maxVal = 22;
+    const maxVal = 105; // 정지인구 Lx 10세 구간 100% 기준
 
-    const bars = cohorts
-      .map((val, idx) => {
-        const revIdx = cohorts.length - 1 - idx; // 위쪽이 고령층(90+), 아래쪽이 유소년(0~9)
+    const bars = snap.male
+      .map((_, idx) => {
+        const revIdx = snap.male.length - 1 - idx; // 위쪽이 고령층(90+), 아래쪽이 유소년(0~9)
         const y = topPad + idx * (rowH + 1.8);
-        const w = Math.max(4, (cohorts[revIdx] / maxVal) * maxBarW);
+        const wMale = Math.max(3, (snap.male[revIdx] / maxVal) * maxBarW);
+        const wFemale = Math.max(3, (snap.female[revIdx] / maxVal) * maxBarW);
         const isSenior = revIdx >= 7; // 70대 이상 강조
         const leftColor = isHighlightMode
-          ? (isSenior ? "#60a5fa" : "#4f86f7")
+          ? (isSenior ? "#38bdf8" : "#4f86f7")
           : "#5b8def";
         const rightColor = isHighlightMode
-          ? (revIdx >= 6 ? "#e05252" : "#5b8def")
-          : "#4a7de0";
+          ? (revIdx >= 6 ? "#fb7185" : "#60a5fa")
+          : "#7c9ef2";
 
         return `
-          <rect x="${(cx - w - 1).toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${rowH}" rx="2" fill="${leftColor}" opacity="0.92" />
-          <rect x="${(cx + 1).toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${rowH}" rx="2" fill="${rightColor}" opacity="0.92" />
+          <rect x="${(cx - wMale - 1).toFixed(1)}" y="${y.toFixed(1)}" width="${wMale.toFixed(1)}" height="${rowH}" rx="2" fill="${leftColor}" opacity="0.92" />
+          <rect x="${(cx + 1).toFixed(1)}" y="${y.toFixed(1)}" width="${wFemale.toFixed(1)}" height="${rowH}" rx="2" fill="${rightColor}" opacity="0.92" />
         `;
       })
       .join("");
@@ -2531,30 +2548,31 @@ downloadBtn.addEventListener("click", () => {
   };
 
   const updateDynamicYear = (year) => {
-    const { year: y, arr, elderlyPct, supportRatio } = getInterpolated(year);
-    renderPyramidSvg(svgDyn, arr, y >= 2015);
+    const snap = getLifeSnapshot(year);
+    renderPyramidSvg(svgDyn, snap, snap.year >= 2020);
 
-    const shapeLabel = y <= 2005 ? "피라미드형" : (y <= 2030 ? "항아리형 전환기" : "역삼각형·항아리형");
-    const eraTag = y <= 2005 ? "과거" : (y <= 2026 ? "현재" : "미래 예상");
-
+    const tag = snap.isExact ? "실측" : "구간 보간";
     const titleEl = document.getElementById("pyr-dynamic-title");
     const capEl = document.getElementById("pyr-dynamic-caption");
     const pillEl = document.getElementById("pyr-year-pill");
-    const kpiEld = document.getElementById("pyr-kpi-elderly");
-    const kpiSup = document.getElementById("pyr-kpi-support");
+    const kpiE0 = document.getElementById("pyr-kpi-elderly");
+    const kpiE65 = document.getElementById("pyr-kpi-support");
 
-    if (titleEl) titleEl.textContent = `${y}년 인구 구조 (${shapeLabel})`;
-    if (capEl) capEl.textContent = `${eraTag} (${y}년 · 65세+ ${elderlyPct.toFixed(1)}%)`;
-    if (pillEl) pillEl.textContent = `${y}년 ${y > 2026 ? "예상" : "기준"}`;
-    if (kpiEld) kpiEld.textContent = `${elderlyPct.toFixed(1)}%`;
-    if (kpiSup) kpiSup.textContent = `${supportRatio.toFixed(1)}명`;
+    if (titleEl) titleEl.textContent = `${snap.year}년 생명표 (${snap.year === latestSnap.year ? "최신 실측" : tag})`;
+    if (capEl) capEl.textContent = `${snap.year}년 ${tag} · 기대여명 ${snap.e0.toFixed(1)}세`;
+    if (pillEl) pillEl.textContent = `${snap.year}년 ${tag}`;
+    if (kpiE0) kpiE0.textContent = `${snap.e0.toFixed(1)}세`;
+    if (kpiE65) kpiE65.textContent = `${snap.e65.toFixed(1)}년 (${snap.surv80_pct.toFixed(1)}%)`;
 
     document.querySelectorAll(".pyr-year-btn").forEach((b) => {
-      b.classList.toggle("active", Number(b.dataset.year) === y);
+      b.classList.toggle("active", Number(b.dataset.year) === snap.year);
     });
   };
 
-  renderPyramidSvg(svg1990, COHORTS_1990, false);
+  const baseCap = document.getElementById("pyr-base-caption");
+  if (baseCap) baseCap.textContent = `${baseSnap.year}년 실측 · 기대여명 ${baseSnap.e0.toFixed(1)}세`;
+
+  renderPyramidSvg(svgBase, baseSnap, false);
   updateDynamicYear(slider.value);
 
   slider.addEventListener("input", () => updateDynamicYear(slider.value));
