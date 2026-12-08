@@ -1310,11 +1310,82 @@ function renderTimelineChart(customSc, npsDisplay, npsStartAge, targetDisplay) {
   setLeg("tl-leg-target", targetDisplay);
 
   // 희망 노후 생활비 기준선 (합계액에 포함되지 않음)
-  const targetY = yPos(targetDisplay).toFixed(1);
+  const targetYNum = yPos(targetDisplay);
+  const targetY = targetYNum.toFixed(1);
   const targetLineSvg = `
     <line x1="${padL}" y1="${targetY}" x2="${W - padR}" y2="${targetY}" stroke="#ef4444" stroke-width="2" stroke-dasharray="7 4" />
-    <text x="${W - padR - 4}" y="${(Number(targetY) - 6).toFixed(1)}" fill="#ef4444" font-size="11" font-weight="800" text-anchor="end">희망 생활비 ${Math.round(targetDisplay / 10000).toLocaleString("ko-KR")}만</text>
+    <text x="${W - padR - 4}" y="${(targetYNum - 6).toFixed(1)}" fill="#ef4444" font-size="11" font-weight="800" text-anchor="end">희망 생활비 ${Math.round(targetDisplay / 10000).toLocaleString("ko-KR")}만</text>
   `;
+
+  // 전체 합계와 희망 생활비 간극(부족=빨간 빗금, 초과=파란 빗금) 폴리곤 생성
+  const hatchDefs = `
+    <defs>
+      <pattern id="tl-hatch-deficit" width="9" height="9" patternTransform="rotate(45 0 0)" patternUnits="userSpaceOnUse">
+        <rect width="9" height="9" fill="#ef4444" fill-opacity="${isDark ? "0.10" : "0.07"}" />
+        <line x1="0" y1="0" x2="0" y2="9" stroke="#ef4444" stroke-width="2.2" stroke-opacity="${isDark ? "0.38" : "0.30"}" />
+      </pattern>
+      <pattern id="tl-hatch-surplus" width="9" height="9" patternTransform="rotate(-45 0 0)" patternUnits="userSpaceOnUse">
+        <rect width="9" height="9" fill="#3b82f6" fill-opacity="${isDark ? "0.10" : "0.07"}" />
+        <line x1="0" y1="0" x2="0" y2="9" stroke="#3b82f6" stroke-width="2.2" stroke-opacity="${isDark ? "0.38" : "0.30"}" />
+      </pattern>
+    </defs>
+  `;
+
+  const buildGapPolygons = () => {
+    if (!timeline.length || targetDisplay <= 0) return "";
+    const polys = [];
+    const pts = timeline.map((pt) => ({
+      x: xPos(pt.age),
+      y: yPos(pt.total),
+      diff: pt.total - targetDisplay,
+    }));
+
+    let seg = [];
+    let segSign = 0; // 1 = 초과(파랑), -1 = 부족(빨강)
+
+    const flushSeg = () => {
+      if (seg.length < 2 || segSign === 0) {
+        seg = [];
+        return;
+      }
+      const first = seg[0];
+      const last = seg[seg.length - 1];
+      const topPts = seg.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+      const d = `M ${first.x.toFixed(1)},${targetY} L ${topPts} L ${last.x.toFixed(1)},${targetY} Z`;
+      const fillUrl = segSign > 0 ? "url(#tl-hatch-surplus)" : "url(#tl-hatch-deficit)";
+      polys.push(`<path d="${d}" fill="${fillUrl}" />`);
+      seg = [];
+    };
+
+    for (let i = 0; i < pts.length; i += 1) {
+      const cur = pts[i];
+      const curSign = cur.diff > 0 ? 1 : (cur.diff < 0 ? -1 : 0);
+
+      if (seg.length === 0) {
+        seg.push(cur);
+        segSign = curSign;
+      } else {
+        const prev = pts[i - 1];
+        if (segSign === 0 && curSign !== 0) {
+          segSign = curSign;
+          seg.push(cur);
+        } else if (curSign !== 0 && segSign !== 0 && curSign !== segSign) {
+          const t = Math.abs(prev.diff) / (Math.abs(prev.diff) + Math.abs(cur.diff));
+          const cx = prev.x + (cur.x - prev.x) * t;
+          const crossPt = { x: cx, y: targetYNum, diff: 0 };
+          seg.push(crossPt);
+          flushSeg();
+          seg = [crossPt, cur];
+          segSign = curSign;
+        } else {
+          seg.push(cur);
+        }
+      }
+    }
+    flushSeg();
+    return polys.join("");
+  };
+  const gapHatchesSvg = buildGapPolygons();
 
   // 그래프 선 위에 직접 금액 라벨 표시 (최대 합계, 국민연금, 퇴직연금, 개인연금)
   const valueAnnotations = [];
@@ -1344,7 +1415,9 @@ function renderTimelineChart(customSc, npsDisplay, npsStartAge, targetDisplay) {
   }
 
   svg.innerHTML = `
+    ${hatchDefs}
     ${gridLines}
+    ${gapHatchesSvg}
     ${targetLineSvg}
     <path d="${makePath("nps")}" fill="none" stroke="#10b981" stroke-width="2.2" stroke-dasharray="5 4" />
     <path d="${makePath("irp")}" fill="none" stroke="#3b82f6" stroke-width="2.2" stroke-dasharray="5 4" />
