@@ -210,27 +210,61 @@
     <!-- 연령·상황별 빠른 프리셋 카드 (1번 위) -->
     <section class="card preset-card" aria-label="연령별 빠른 프리셋">
       <div class="preset-card-header">
-        <strong>⚡ 내 상황 빠른 선택 (프리셋)</strong>
+        <strong class="preset-title-row">
+          <span class="preset-title-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M13 2L4.5 13.5H11.5L10.5 22L19.5 10.5H12.5L13 2Z" fill="currentColor" fill-opacity="0.18" />
+            </svg>
+          </span>
+          <span>내 상황 빠른 선택 (프리셋)</span>
+        </strong>
         <small>통계청 임금근로소득·가계금융복지조사·생명표 평균값으로 4개 탭을 채워요</small>
       </div>
       <div class="persona-preset-grid" role="group" aria-label="연령대별 프리셋">
         <button type="button" class="persona-btn" data-persona="20s">
-          <img src="{{ url_for('static', filename='img/preset-20s.jpg') }}" alt="20대 사회초년생 아이콘" class="persona-icon-img" />
+          <span class="persona-icon-badge is-20s" aria-hidden="true">
+            <svg viewBox="0 0 32 32" width="28" height="28" fill="none" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M16 25V14" stroke="currentColor" stroke-width="2.2" />
+              <path d="M16 15C16 10.5 19.8 7.5 24.5 8C24.5 12.8 21.2 16 16 15Z" fill="currentColor" fill-opacity="0.2" stroke="currentColor" stroke-width="2" />
+              <path d="M16 18C16 14 12.5 11.2 8 11.8C8 16 11.2 18.8 16 18Z" fill="currentColor" fill-opacity="0.14" stroke="currentColor" stroke-width="2" />
+              <path d="M10.5 25H21.5" stroke="currentColor" stroke-width="2.2" />
+            </svg>
+          </span>
           <strong>20대 사회초년생</strong>
           <small>25세 · 월 15만 · 평균소득 271만</small>
         </button>
         <button type="button" class="persona-btn" data-persona="30s">
-          <img src="{{ url_for('static', filename='img/preset-30s.jpg') }}" alt="30대 직장인 아이콘" class="persona-icon-img" />
+          <span class="persona-icon-badge is-30s" aria-hidden="true">
+            <svg viewBox="0 0 32 32" width="28" height="28" fill="none" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="5" y="10" width="22" height="15" rx="3.2" fill="currentColor" fill-opacity="0.14" stroke="currentColor" stroke-width="2" />
+              <path d="M12 10V7.8C12 6.8 12.8 6 13.8 6H18.2C19.2 6 20 6.8 20 7.8V10" stroke="currentColor" stroke-width="2" />
+              <path d="M5 16.5H27" stroke="currentColor" stroke-width="1.8" opacity="0.7" />
+              <rect x="14" y="14.8" width="4" height="3.4" rx="1" fill="currentColor" />
+            </svg>
+          </span>
           <strong>30대 직장인</strong>
           <small>34세 · 월 30만 · 평균소득 397만</small>
         </button>
         <button type="button" class="persona-btn" data-persona="40s">
-          <img src="{{ url_for('static', filename='img/preset-40s.jpg') }}" alt="40대 중년층 아이콘" class="persona-icon-img" />
+          <span class="persona-icon-badge is-40s" aria-hidden="true">
+            <svg viewBox="0 0 32 32" width="28" height="28" fill="none" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M5.5 15L16 6.5L26.5 15" stroke="currentColor" stroke-width="2.2" />
+              <path d="M8 13.5V24.5C8 25.3 8.7 26 9.5 26H22.5C23.3 26 24 25.3 24 24.5V13.5L16 7L8 13.5Z" fill="currentColor" fill-opacity="0.14" stroke="currentColor" stroke-width="2" />
+              <rect x="13.2" y="18.5" width="5.6" height="7.5" rx="1" fill="currentColor" fill-opacity="0.24" stroke="currentColor" stroke-width="1.8" />
+            </svg>
+          </span>
           <strong>40대 중년층</strong>
           <small>44세 · 63세은퇴 · 평균소득 469만</small>
         </button>
         <button type="button" class="persona-btn" data-persona="50s">
-          <img src="{{ url_for('static', filename='img/preset-50s.jpg') }}" alt="50대 은퇴예정자 아이콘" class="persona-icon-img" />
+          <span class="persona-icon-badge is-50s" aria-hidden="true">
+            <svg viewBox="0 0 32 32" width="28" height="28" fill="none" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9.5 19.5C9.5 15.9 12.4 13 16 13C19.6 13 22.5 15.9 22.5 19.5" fill="currentColor" fill-opacity="0.2" stroke="currentColor" stroke-width="2.1" />
+              <path d="M16 6.5V9M8.5 10L10.3 11.8M23.5 10L21.7 11.8M5.5 16.5H7.8M24.2 16.5H26.5" stroke="currentColor" stroke-width="2" />
+              <path d="M5 20.5H27" stroke="currentColor" stroke-width="2.1" />
+              <path d="M8 24.5H24" stroke="currentColor" stroke-width="1.9" opacity="0.65" />
+            </svg>
+          </span>
           <strong>50대 은퇴예정자</strong>
           <small>54세 · 63세은퇴 · 평균소득 445만</small>
         </button>
