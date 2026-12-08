@@ -2820,7 +2820,12 @@ downloadBtn.addEventListener("click", () => {
     msgList.scrollTop = msgList.scrollHeight;
   };
 
+  const panelHandle = document.getElementById("chatbot-panel-handle");
   const setOpen = (open) => {
+    if (open) {
+      // 닫혔다 다시 열 때는 항상 원래 기본 크기(54vh)로 복원
+      panel.style.height = "";
+    }
     dock.classList.toggle("is-open", open);
     bar.setAttribute("aria-expanded", open ? "true" : "false");
     panel.setAttribute("aria-hidden", open ? "false" : "true");
@@ -2829,6 +2834,37 @@ downloadBtn.addEventListener("click", () => {
       setTimeout(() => inputEl.focus(), 180);
     }
   };
+
+  // 열린 창 상단 헤더를 잡고 위/아래로 드래그해 높이 조절
+  if (panelHandle) {
+    let resizeStartY = null;
+    let resizeStartH = 0;
+
+    panelHandle.addEventListener("pointerdown", (e) => {
+      if (e.target.closest("button")) return;
+      resizeStartY = e.clientY;
+      resizeStartH = panel.getBoundingClientRect().height;
+      panel.classList.add("is-resizing");
+      panelHandle.setPointerCapture?.(e.pointerId);
+    });
+
+    panelHandle.addEventListener("pointermove", (e) => {
+      if (resizeStartY === null) return;
+      const minH = 320;
+      const maxH = Math.round(window.innerHeight * 0.9);
+      const nextH = Math.min(maxH, Math.max(minH, resizeStartH + (resizeStartY - e.clientY)));
+      panel.style.height = `${nextH}px`;
+    });
+
+    const endResize = () => {
+      if (resizeStartY === null) return;
+      resizeStartY = null;
+      panel.classList.remove("is-resizing");
+    };
+
+    panelHandle.addEventListener("pointerup", endResize);
+    panelHandle.addEventListener("pointercancel", endResize);
+  }
 
   // 클릭 또는 위로 드래그해서 챗봇 열기
   let dragStartY = null;
