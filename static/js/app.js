@@ -257,84 +257,84 @@ document.addEventListener("keydown", (e) => {
 });
 
 // ---------------------------------------------------------------------------
-// 2-1. 연령·상황별 빠른 프리셋 (1번 위)
+// 2-1. 연령·상황별 빠른 프리셋 (통계청 임금근로일자리 소득 · 가계금융복지조사 · 생명표 기반)
 // ---------------------------------------------------------------------------
 const PERSONA_PRESETS = {
   "20s": {
     current_age: 25,
     retirement_age: 65,
-    life_expectancy_age: 87,
-    target_monthly_living: 2200000,
+    life_expectancy_age: 87, // 2024 생명표 65세 기대여명(21.7년) 기준
+    target_monthly_living: 2530000, // 통계청 가계금융복지조사 노후 최소 생활비
     inflation_rate: 2.0,
-    nps_months: 300,
-    avg_monthly_income: 2600000,
+    nps_months: 360,
+    avg_monthly_income: 2710000, // 통계청 2024 임금근로일자리 20대 월평균 소득
     nps_mode: "normal",
     irp_current_balance: 3000000,
-    irp_return_rate: 5.0,
+    irp_return_rate: 4.5,
     irp_mode: "annuity",
-    irp_payout_years: 20,
-    private_current_balance: 0,
+    irp_payout_years: 22,
+    private_current_balance: 3000000,
     custom_monthly_add: 150000,
-    annual_return_rate: 6.0,
+    annual_return_rate: 5.5,
     insurance_balance: 0,
-    private_payout_years: 20,
+    private_payout_years: 22,
   },
   "30s": {
     current_age: 34,
     retirement_age: 65,
-    life_expectancy_age: 87,
-    target_monthly_living: 2500000,
+    life_expectancy_age: 87, // 2024 생명표 65세 기대여명(21.7년) 기준
+    target_monthly_living: 2530000, // 통계청 가계금융복지조사 노후 최소 생활비
     inflation_rate: 2.0,
     nps_months: 324,
-    avg_monthly_income: 3600000,
+    avg_monthly_income: 3970000, // 통계청 2024 임금근로일자리 30대 월평균 소득
     nps_mode: "normal",
-    irp_current_balance: 25000000,
+    irp_current_balance: 20000000,
     irp_return_rate: 4.5,
     irp_mode: "annuity",
-    irp_payout_years: 15,
-    private_current_balance: 10000000,
+    irp_payout_years: 22,
+    private_current_balance: 15000000,
     custom_monthly_add: 300000,
     annual_return_rate: 5.0,
     insurance_balance: 0,
-    private_payout_years: 20,
+    private_payout_years: 22,
   },
   "40s": {
     current_age: 44,
-    retirement_age: 62,
+    retirement_age: 63, // 통계청 가계금융복지조사 실제 은퇴 평균 63.1세
     life_expectancy_age: 86,
-    target_monthly_living: 3000000,
+    target_monthly_living: 3540000, // 통계청 가계금융복지조사 노후 적정 생활비
     inflation_rate: 2.0,
     nps_months: 300,
-    avg_monthly_income: 4500000,
+    avg_monthly_income: 4690000, // 통계청 2024 임금근로일자리 40대 월평균 소득
     nps_mode: "normal",
-    irp_current_balance: 70000000,
+    irp_current_balance: 55000000,
     irp_return_rate: 4.0,
     irp_mode: "annuity",
-    irp_payout_years: 15,
-    private_current_balance: 30000000,
-    custom_monthly_add: 500000,
+    irp_payout_years: 23,
+    private_current_balance: 24000000, // 금감원 연금저축 1인당 평균(약 2,359만 원) 수준
+    custom_monthly_add: 450000,
     annual_return_rate: 4.5,
     insurance_balance: 0,
-    private_payout_years: 20,
+    private_payout_years: 23,
   },
   "50s": {
     current_age: 54,
-    retirement_age: 60,
-    life_expectancy_age: 85,
-    target_monthly_living: 2800000,
+    retirement_age: 63, // 통계청 가계금융복지조사 실제 은퇴 평균 63.1세
+    life_expectancy_age: 86,
+    target_monthly_living: 3540000, // 통계청 가계금융복지조사 노후 적정 생활비
     inflation_rate: 2.0,
     nps_months: 288,
-    avg_monthly_income: 4800000,
+    avg_monthly_income: 4450000, // 통계청 2024 임금근로일자리 50대 월평균 소득
     nps_mode: "normal",
-    irp_current_balance: 120000000,
+    irp_current_balance: 95000000,
     irp_return_rate: 3.5,
     irp_mode: "annuity",
-    irp_payout_years: 15,
-    private_current_balance: 60000000,
-    custom_monthly_add: 600000,
-    annual_return_rate: 3.5,
+    irp_payout_years: 23,
+    private_current_balance: 45000000,
+    custom_monthly_add: 500000,
+    annual_return_rate: 4.0,
     insurance_balance: 0,
-    private_payout_years: 20,
+    private_payout_years: 23,
   },
 };
 
